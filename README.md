@@ -118,6 +118,14 @@ penam/
 
 Mau ngerti cara ngitungnya? Mulai dari **`shared/split.ts`** dan test-nya di **`server/split.test.ts`**. Semua aturan pembagian ada di situ.
 
+## 🤖 Buat yang vibe coding / pakai AI agent
+
+Repo ini udah siap diajak ngoding bareng AI. Arahin agent lo (Claude Code, Codex, Cursor, Copilot, dll) ke **[`AGENTS.md`](AGENTS.md)**. Isinya peta arsitektur, file kunci, konvensi, dan aturan yang ga boleh dilanggar, ditulis biar enak dibaca agent maupun manusia. Claude Code ngebacanya otomatis lewat `CLAUDE.md`.
+
+Contoh prompt buat mulai:
+
+> Baca AGENTS.md. Tambahin opsi "bagi ongkir per jarak" di shared/split.ts, lengkap sama test-nya, terus pastiin `npm test && npm run typecheck && npm run build` lolos.
+
 ## 🤝 Mau ikut ngoprek?
 
 Seneng banget! Alurnya:
