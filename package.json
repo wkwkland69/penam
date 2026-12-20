@@ -1,0 +1,46 @@
+{
+  "name": "p6-split",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c yellow,cyan \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch server/index.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "test": "node --import tsx --test server/split.test.ts server/auth.test.ts server/api.test.ts server/ai.test.ts server/scanCache.test.ts server/geocode.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cookie": "1.1.1",
+    "express": "5.3.0",
+    "lucide-react": "1.77.0",
+    "maplibre-gl": "6.18.0",
+    "motion": "^12.43.0",
+    "qrcode-terminal": "0.12.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.6",
+    "sharp": "0.35.6",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/cookie": "^0.6.0",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "@types/qrcode-terminal": "^0.12.2",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "concurrently": "^9.1.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5.8.3",
+    "vite": "8.3.8"
+  }
+}

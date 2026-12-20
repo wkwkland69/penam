@@ -1,0 +1,447 @@
+/* ---- Mode Natal & akhir tahun. Aktif lewat html[data-festive] ---- */
+
+@layer components {
+  /* Lampu untai nempel di tombol utama. Tombol mati = lampunya mati. */
+  html[data-festive] :is(.btn-primary, .btn-accent) {
+    position: relative;
+  }
+  html[data-festive] :is(.btn-primary, .btn-accent)::before {
+    content: '';
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    top: -10px;
+    height: 18px;
+    background: var(--p6-lights) repeat-x center top / 72px 18px;
+    pointer-events: none;
+  }
+  html[data-festive] :is(.btn-primary, .btn-accent):disabled::before {
+    opacity: 0.4;
+    filter: grayscale(1);
+  }
+  html[data-festive] .btn-primary {
+    box-shadow: 0 6px 18px -8px rgba(255, 190, 70, 0.55);
+  }
+}
+
+/* Salju numpuk di atas nav bawah */
+.p6-snowcap {
+  display: none;
+}
+html[data-festive] .p6-snowcap {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -7px;
+  height: 9px;
+  pointer-events: none;
+  background:
+    radial-gradient(7px 4px at 8px 8px, #fff 98%, transparent) 0 0 / 19px 9px repeat-x,
+    radial-gradient(5px 3px at 3px 8.5px, #fff 98%, transparent) 9px 0 / 19px 9px repeat-x;
+  filter: drop-shadow(0 -1px 0 rgba(122, 146, 170, 0.35));
+}
+
+.p6-twinkle {
+  animation: p6-twinkle 2s ease-in-out infinite;
+}
+@keyframes p6-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.p6-star {
+  animation: p6-star 3.2s ease-in-out infinite;
+}
+@keyframes p6-star {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+.p6-nose {
+  animation: p6-twinkle 1.1s ease-in-out infinite;
+}
+.p6-gallop {
+  animation: p6-gallop 0.55s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.p6-gallop-b {
+  animation-delay: -0.27s;
+}
+@keyframes p6-gallop {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-2px) rotate(3deg); }
+}
+.p6-trail circle {
+  animation: p6-twinkle 0.8s ease-in-out infinite;
+}
+.p6-trail circle:nth-child(2) { animation-delay: -0.2s; }
+.p6-trail circle:nth-child(3) { animation-delay: -0.4s; }
+.p6-trail circle:nth-child(4) { animation-delay: -0.6s; }
+
+.p6-bob {
+  display: block;
+  animation: p6-bob 2.4s ease-in-out infinite;
+}
+@keyframes p6-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-9px) rotate(2deg); }
+}
+
+/* Santa di adegan beranda: muter terus, nyebrang langit */
+.p6-scene-santa {
+  position: absolute;
+  top: 12%;
+  left: 0;
+  width: 32%;
+  cursor: pointer;
+  animation: p6-scene-fly 17s linear infinite;
+  animation-delay: -3s;
+}
+@keyframes p6-scene-fly {
+  0% { transform: translateX(-110%) translateY(10%); }
+  55% { transform: translateX(420%) translateY(-20%); }
+  55.01%, 100% { transform: translateX(420%) translateY(-20%); visibility: hidden; }
+}
+
+/* Santa lewat di halaman lain */
+.p6-flyby {
+  position: fixed;
+  z-index: 46;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 0;
+  cursor: pointer;
+  animation: p6-flyby 11s linear forwards;
+}
+@keyframes p6-flyby {
+  from { transform: translate(-160px, 30px); }
+  to { transform: translate(calc(100vw + 40px), -40px); }
+}
+
+.p6-toast {
+  position: fixed;
+  z-index: 72;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 136px);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  width: max-content;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 0.78rem;
+  font-weight: 600;
+  animation: p6-toast 0.3s ease-out;
+}
+@keyframes p6-toast {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p6-twinkle,
+  .p6-star,
+  .p6-nose,
+  .p6-gallop,
+  .p6-trail circle,
+  .p6-bob {
+    animation: none;
+  }
+  .p6-scene-santa {
+    animation: none;
+    transform: translateX(150%);
+  }
+}
+
+/* ---- Detail di semua halaman ---- */
+
+/* Untaian lampu di bawah header */
+.p6-garland {
+  display: none;
+}
+html[data-festive] .p6-garland {
+  display: block;
+  height: 26px;
+  margin: -4px 0 2px;
+  background: var(--p6-garland) repeat-x center top / 120px 26px;
+  pointer-events: none;
+  position: relative;
+  z-index: 1;
+}
+
+@layer components {
+  /* Salju numpuk di atas tiap kartu */
+  html[data-festive] .sheet {
+    position: relative;
+  }
+  html[data-festive] .sheet:not(.p6-scene)::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: 14px;
+    right: 14px;
+    height: 10px;
+    background: var(--p6-snowlip) repeat-x left top / 120px 10px;
+    pointer-events: none;
+  }
+
+  /* Topi Santa di avatar */
+  html[data-festive] .p6-avatar {
+    position: relative;
+  }
+  html[data-festive] .p6-avatar::after {
+    content: '';
+    position: absolute;
+    width: 78%;
+    height: 62%;
+    top: -38%;
+    left: 22%;
+    background: var(--p6-hat) no-repeat center / contain;
+    transform: rotate(16deg);
+    pointer-events: none;
+  }
+
+  /* Cap "Lunas" dapet bintang */
+  html[data-festive] .stamp.text-ok::before {
+    content: '★';
+    color: #e0a400;
+    font-size: 0.7rem;
+    line-height: 1;
+  }
+}
+
+/* Garis permen tongkat */
+html[data-festive] .p6-candy {
+  background: repeating-linear-gradient(-45deg, #d62f3a 0 4px, #fff 4px 8px) !important;
+  box-shadow: 0 0 0 0.5px rgba(214, 47, 58, 0.5);
+  height: 3px !important;
+  animation: p6-candy 1.2s linear infinite;
+  background-size: 11.3px 11.3px !important;
+}
+html[data-festive] .p6-candy-border {
+  border-image: repeating-linear-gradient(-45deg, #d62f3a 0 4px, #fff 4px 8px) 1;
+}
+@keyframes p6-candy {
+  to { background-position: 11.3px 0; }
+}
+
+/* Kembang api malam tahun baru */
+.p6-firework {
+  opacity: 0;
+  animation: p6-firework 3.6s ease-out infinite;
+}
+@keyframes p6-firework {
+  0% { opacity: 0; transform: scale(0.2); }
+  8% { opacity: 1; }
+  40% { opacity: 1; transform: scale(1); }
+  60%, 100% { opacity: 0; transform: scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-festive] .p6-candy,
+  .p6-firework {
+    animation: none;
+  }
+  .p6-firework {
+    opacity: 1;
+  }
+}
+.p6-only {
+  display: none;
+}
+html[data-festive] .p6-only {
+  display: block;
+}
+
+/* ---- Santa ngintip dari balik pinggir kanan layar ----
+   Badannya diputer biar nyambung ke balik pinggir kanan (anggap itu dinding),
+   jadi satu-satunya potongan ya garis tegak di pinggir layar. */
+.p6-peek-box {
+  position: fixed;
+  z-index: 44;
+  right: 0;
+  top: calc(env(safe-area-inset-top) + 40px);
+  width: 160px;
+  height: 180px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.p6-peek {
+  position: absolute;
+  width: 84px;
+  /* titik putar = bawah-tengah badan, ditaruh di balik pinggir kanan */
+  left: calc(100% + 22px - 42px);
+  top: calc(118px - 115.5px);
+  transform-origin: 50% 100%;
+  transform: rotate(-64deg);
+  animation: p6-peek 4.6s ease-in-out infinite;
+  filter: drop-shadow(-2px 3px 5px rgba(21, 20, 15, 0.25));
+}
+.p6-santa-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform: scaleX(-1);
+}
+@keyframes p6-peek {
+  0%, 100% { transform: translateX(16px) rotate(-56deg); }
+  45% { transform: translateX(0) rotate(-68deg); }
+  62% { transform: translateX(3px) rotate(-64deg); }
+}
+.p6-act .p6-peek {
+  animation: p6-lean 0.9s cubic-bezier(.3, 1.3, .5, 1) 1;
+}
+@keyframes p6-lean {
+  0% { transform: translateX(6px) rotate(-62deg); }
+  40% { transform: translateX(-8px) rotate(-76deg); }
+  100% { transform: translateX(2px) rotate(-64deg); }
+}
+.p6-santa-svg g {
+  transform-box: view-box;
+}
+.p6-head {
+  transform-origin: 48px 70px;
+  animation: p6-head 3.4s ease-in-out infinite;
+}
+@keyframes p6-head {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+.p6-wave {
+  transform-origin: 28px 88px;
+  animation: p6-wave 0.55s ease-in-out infinite alternate;
+}
+@keyframes p6-wave {
+  from { transform: rotate(-22deg); }
+  to { transform: rotate(14deg); }
+}
+.p6-act .p6-wave {
+  animation: p6-throw 0.7s cubic-bezier(.3, 1.4, .5, 1) 1;
+}
+@keyframes p6-throw {
+  0% { transform: rotate(40deg); }
+  45% { transform: rotate(-70deg); }
+  100% { transform: rotate(-10deg); }
+}
+
+/* Tombol musik di pojok kartu ringkasan */
+.p6-mute {
+  position: fixed;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 78px);
+  z-index: 46;
+  display: flex;
+  height: 46px;
+  width: 46px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  box-shadow: 0 0 0 3px var(--color-paper), 0 4px 12px -2px rgba(255, 190, 70, 0.6);
+  cursor: pointer;
+}
+.p6-mute[aria-pressed='true'] {
+  animation: p6-mute-glow 1.8s ease-in-out infinite;
+}
+@keyframes p6-mute-glow {
+  0%, 100% { box-shadow: 0 0 0 3px var(--color-paper), 0 0 0 4px rgba(255, 207, 90, 0); }
+  50% { box-shadow: 0 0 0 3px var(--color-paper), 0 0 0 7px rgba(255, 207, 90, 0.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p6-peek,
+  .p6-santa-svg g,
+  .p6-mute[aria-pressed='true'] {
+    animation: none !important;
+  }
+}
+
+/* ---- Pesta: laser DJ dari tombol lagu ---- */
+.p6-club {
+  --lx: 50vw;
+  --ly: 50vh;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(circle at var(--lx) var(--ly), rgba(40, 20, 70, 0.15), rgba(8, 6, 24, 0.42) 70%);
+  animation: p6-club-in 0.6s ease-out;
+  transition: opacity 2s ease;
+}
+.p6-club-out {
+  opacity: 0;
+}
+@keyframes p6-club-in {
+  from { opacity: 0; }
+}
+.p6-laser {
+  position: absolute;
+  left: var(--lx);
+  top: var(--ly);
+  width: 170vmax;
+  height: 3px;
+  margin-top: -1.5px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fff 0%, var(--c) 6%, var(--c) 45%, transparent 90%);
+  box-shadow: 0 0 10px 2px var(--c);
+  mix-blend-mode: screen;
+  border-radius: 2px;
+  animation-name: p6-sweep, p6-flicker;
+  animation-timing-function: ease-in-out, steps(2, jump-none);
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, normal;
+}
+@keyframes p6-sweep {
+  from { transform: rotate(var(--a0)); }
+  to { transform: rotate(var(--a1)); }
+}
+@keyframes p6-flicker {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.p6-laser-source {
+  position: absolute;
+  left: var(--lx);
+  top: var(--ly);
+  width: 90px;
+  height: 90px;
+  margin: -45px 0 0 -45px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fff 0 8%, rgba(255, 214, 10, 0.8) 20%, rgba(255, 45, 85, 0.35) 45%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: p6-beat 0.47s ease-out infinite;
+}
+@keyframes p6-beat {
+  0% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(0.8); opacity: 0.7; }
+}
+.p6-spot {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  margin: -35vmax 0 0 -35vmax;
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--c), transparent 60%);
+  opacity: 0.28;
+  mix-blend-mode: screen;
+  animation: p6-spot 5s ease-in-out infinite alternate;
+}
+@keyframes p6-spot {
+  0% { left: 10%; top: 15%; }
+  33% { left: 80%; top: 30%; }
+  66% { left: 30%; top: 75%; }
+  100% { left: 70%; top: 85%; }
+}
+/* tombol lagu pas lagi muter: cincin pelangi */
+.p6-mute[aria-pressed='true'] {
+  z-index: 61;
+  background: #15140f;
+  box-shadow: 0 0 0 3px var(--color-paper), 0 0 18px 6px rgba(255, 214, 10, 0.65);
+  animation: p6-mute-party 0.47s ease-out infinite;
+}
+@keyframes p6-mute-party {
+  0% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
