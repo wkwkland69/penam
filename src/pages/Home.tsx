@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Camera, ChevronRight, Music, PencilLine, Square } from 'lucide-react';
+import { ArrowRight, ChevronRight, Music, ReceiptText, Square } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import type { BillSummary } from '../../shared/types';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import BillCard from '../components/BillCard';
+import { openCatatMenu } from '../components/BottomNav';
+import HeroLight from '../components/HeroLight';
+import { Button, ButtonLink } from '@/components/motion/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/motion/tabs';
+import { cn } from '@/lib/utils';
 import { rupiah } from '../lib/format';
 import WinterScene from '../festive/WinterScene';
 import { TreeTrio } from '../festive/Ornaments';
@@ -19,6 +27,125 @@ const FILTERS = [
   { key: 'billiard', label: 'Billiard' },
   { key: 'nongkrong', label: 'Nongkrong' },
 ] as const;
+type FilterKey = (typeof FILTERS)[number]['key'];
+
+const CARD_HEIGHT = 190;
+const CARD_RADIUS = 24;
+
+// Kartu kaca tumpukan "Belum lo bayar". Satu-satunya tempat di Beranda yang pakai bayangan.
+const GLASS = cn(
+  'rounded-3xl border backdrop-blur-[18px] backdrop-saturate-[1.6]',
+  'border-[rgb(11_11_11/0.1)] bg-[linear-gradient(135deg,rgb(255_255_255/0.8),rgb(255_255_255/0.46))]',
+  'dark:border-white/16 dark:bg-[linear-gradient(135deg,rgb(64_64_64/0.7),rgb(30_30_30/0.58))]',
+);
+const GLASS_EDGE =
+  'shadow-[inset_0_1px_0_#fff,inset_0_-14px_22px_-16px_rgb(11_11_11/0.1)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.24),inset_0_-14px_22px_-16px_rgb(0_0_0/0.5)]';
+const GLASS_FRONT =
+  'shadow-[inset_0_1px_0_#fff,inset_0_-14px_22px_-16px_rgb(11_11_11/0.1),0_16px_28px_-14px_rgb(0_0_0/0.45)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.24),inset_0_-14px_22px_-16px_rgb(0_0_0/0.5),0_16px_28px_-14px_rgb(0_0_0/0.45)]';
+
+// Kartu depan yang udah dibayar terbang ke kanan, kartu di belakangnya maju.
+const CARD_SPRING = { type: 'spring', stiffness: 300, damping: 24, mass: 0.9 } as const;
+
+/** Tumpukan tagihan yang belum dibayar: yang paling depan bisa langsung dibuka, sisanya ngintip di bawah. */
+function UnpaidStack({ unpaid, total }: { unpaid: BillSummary[]; total: number }) {
+  const navigate = useNavigate();
+  const reduce = useReducedMotion();
+  const front = unpaid[0];
+  const more = unpaid.length > 1;
+
+  function open(event: ReactMouseEvent<HTMLAnchorElement>, to: string) {
+    // Klik biasa pindah halaman di dalam app; ctrl/cmd-klik tetap buka tab baru.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(to);
+  }
+
+  return (
+    <div className="relative" style={{ height: CARD_HEIGHT + (more ? 14 : 0) }}>
+      {front && <HeroLight cardHeight={CARD_HEIGHT} radius={CARD_RADIUS} />}
+
+      {!front && (
+        <section
+          className={cn(GLASS, GLASS_EDGE, 'absolute inset-x-0 top-0 z-[1] flex flex-col justify-center gap-1.5 p-[18px]')}
+          style={{ height: CARD_HEIGHT }}
+          aria-label="Belum lo bayar"
+        >
+          <svg
+            aria-hidden="true"
+            width="96"
+            height="96"
+            viewBox="0 0 96 96"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="absolute right-[18px] top-1/2 -mt-12 text-muted-foreground"
+          >
+            <path d="M26 14h40v64l-6.7-5-6.7 5-6.6-5-6.7 5-6.6-5-6.7 5z" />
+            <path d="M36 28h20M36 38h12M36 48h8" />
+            <circle cx="64" cy="58" r="14" className="fill-card" />
+            <path d="M57.5 58.5l4.5 4.5 8.5-9" className="text-foreground" />
+            <path d="M14 30v8M10 34h8M82 20v6M79 23h6" />
+          </svg>
+          <span className="text-sm leading-5 text-muted-foreground">Belum lo bayar</span>
+          <span className="mt-2 font-display text-[22px] font-semibold leading-7">Semua beres.</span>
+          <span className="text-sm leading-5 text-muted-foreground">Ga ada yang harus lo bayar.</span>
+        </section>
+      )}
+
+      {more && (
+        <div
+          aria-hidden="true"
+          className={cn(GLASS, GLASS_EDGE, 'pointer-events-none absolute inset-x-0 top-0 z-[1] origin-bottom translate-y-[14px] scale-[0.93]')}
+          style={{ height: CARD_HEIGHT }}
+        />
+      )}
+
+      <AnimatePresence initial={false}>
+        {front && (
+          <motion.section
+            key={front.id}
+            aria-label="Belum lo bayar"
+            className={cn(GLASS, GLASS_FRONT, 'absolute inset-x-0 top-0 z-[2] flex origin-bottom flex-col gap-1.5 p-[18px]')}
+            style={{ height: CARD_HEIGHT }}
+            initial={reduce ? false : { y: 14, scale: 0.93 }}
+            animate={{ x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }}
+            exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { x: '118%', rotate: 9, opacity: 0 }}
+            transition={reduce ? { duration: 0 } : CARD_SPRING}
+          >
+            <p className="flex justify-between gap-3 text-sm leading-5 text-muted-foreground">
+              <span className="shrink-0">Belum lo bayar</span>
+              <span className="min-w-0 truncate">
+                1 dari {unpaid.length}
+                {more && (
+                  <>
+                    {' '}
+                    · total <span className="num">{rupiah(total)}</span>
+                  </>
+                )}
+              </span>
+            </p>
+            <p className="num text-[38px] font-semibold leading-[46px]">{rupiah(front.myShare)}</p>
+            <p className="truncate text-sm leading-5 text-muted-foreground">
+              {front.title} · ke {front.payer.name}
+            </p>
+            <span className="flex-1" />
+            <ButtonLink
+              href={`/bills/${front.id}`}
+              onClick={(event) => open(event, `/bills/${front.id}`)}
+              size="lg"
+              className="w-full"
+            >
+              <span className="truncate">Bayar ke {front.payer.name}</span>
+              <ArrowRight size={18} strokeWidth={1.8} className="shrink-0" aria-hidden />
+            </ButtonLink>
+          </motion.section>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 export default function Home() {
   const { boot } = useApp();
@@ -52,120 +179,146 @@ export default function Home() {
       laserTimer.current = window.setTimeout(() => stopParty(), 8000);
     }
   }
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
+  const [filter, setFilter] = useState<FilterKey>('all');
 
   const bills = useMemo(
     () => (filter === 'all' ? boot.bills : boot.bills.filter((bill) => bill.type === filter)),
     [boot.bills, filter],
   );
   const openBilliard = boot.bills.find((bill) => bill.type === 'billiard' && bill.status === 'open');
-  const unpaidCount = boot.bills.filter((bill) => bill.myStatus === 'unpaid').length;
+  const unpaid = useMemo(() => boot.bills.filter((bill) => bill.myStatus === 'unpaid'), [boot.bills]);
+  const playing = song === 'playing' || song === 'loading';
+
+  const musicButton =
+    festive.active &&
+    createPortal(
+      <button
+        type="button"
+        className="p6-mute"
+        // Nav baru lebih tinggi dari yang lama: naikin dikit biar ga nindih.
+        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 104px)' }}
+        onClick={(event) => void toggleSong(event)}
+        aria-pressed={playing}
+        aria-label={playing ? 'Stop lagu Natal' : 'Puter lagu Natal'}
+        title={playing ? 'Stop lagu' : 'Puter lagu'}
+      >
+        {playing ? <Square size={16} fill="currentColor" /> : <Music size={20} />}
+      </button>,
+      document.body,
+    );
+
+  const header = (
+    <>
+      <header className="safe-top relative z-10 px-4">
+        <div className="mt-3 flex h-11 items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-semibold leading-[26px] tracking-[-0.02em]">P6</h1>
+            <p className="truncate text-xs leading-4 text-muted-foreground">Split bill circle penam</p>
+          </div>
+          <Link
+            to="/profile"
+            aria-label={`Profil ${boot.me.name}`}
+            className="press flex min-w-0 shrink items-center gap-2 rounded-full border border-border bg-card py-[3px] pl-3.5 pr-[3px] text-sm font-medium leading-5 text-foreground"
+          >
+            <span className="truncate">{boot.me.name}</span>
+            <Avatar name={boot.me.name} size={36} />
+          </Link>
+        </div>
+      </header>
+      <div className="p6-garland relative z-10 mt-1" aria-hidden="true" />
+    </>
+  );
+
+  // Belum ada tagihan sama sekali: satu ajakan aja, sisanya disembunyiin.
+  if (boot.bills.length === 0) {
+    return (
+      <div>
+        {header}
+        {festive.active && <StickySanta />}
+        <div className="flex flex-col items-center gap-2 px-4 pt-[18dvh] text-center">
+          {festive.active ? (
+            <TreeTrio className="mb-1 h-16 w-auto" />
+          ) : (
+            <ReceiptText size={44} strokeWidth={1.5} className="text-muted-foreground" aria-hidden />
+          )}
+          <h2 className="font-display text-xl font-semibold leading-[26px] tracking-[-0.02em]">Belum ada tagihan.</h2>
+          <p className="max-w-[260px] text-[15px] leading-[22px] text-muted-foreground">
+            Habis main, foto struknya di sini.
+          </p>
+          <Button size="lg" className="mt-2.5" onClick={openCatatMenu}>
+            Catat tagihan pertama
+          </Button>
+        </div>
+        {musicButton}
+      </div>
+    );
+  }
 
   return (
-    <div className="pb-24">
-      <header className="safe-top flex items-center justify-between px-4 pb-2 pt-3">
-        <div className="flex items-baseline gap-2">
-          <span className="num text-xl font-black tracking-tighter">P6</span>
-          <span className="text-[0.72rem] text-soft">split bill</span>
-        </div>
-        <Link to="/profile" aria-label="Profil">
-          <Avatar name={boot.me.name} size={32} tone="ink" />
-        </Link>
-      </header>
-      <div className="p6-garland mb-1" aria-hidden="true" />
+    <div className="relative" data-hero-stage>
+      {header}
 
-      <div className="space-y-2 px-4">
-        {festive.active && <WinterScene bills={boot.bills} />}
-        {festive.active && <StickySanta />}
+      <div className="mt-4 flex flex-col gap-4 px-4">
+        <UnpaidStack unpaid={unpaid} total={boot.unpaidTotal} />
+
+        <div className="relative z-10 flex min-h-14 items-center gap-3 rounded-2xl border border-border px-4 py-2.5">
+          <span className="flex-1 text-base leading-[22px]">Ditagih ke lo</span>
+          <span className="num text-base font-semibold leading-[22px]">{rupiah(boot.owedToMe)}</span>
+        </div>
+
         {openBilliard && (
           <Link
             to={`/bills/${openBilliard.id}`}
-            className="sheet flex items-center gap-2 px-3 py-2.5"
+            className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-border px-4 py-2.5 transition-colors active:bg-card"
           >
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ok" />
-            <span className="min-w-0 flex-1 truncate text-[0.78rem] font-semibold">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium leading-5">
               Meja jalan: {openBilliard.title}
             </span>
-            <span className="num shrink-0 text-[0.72rem] text-soft">
+            <span className="num shrink-0 text-xs text-muted-foreground">
               {openBilliard.paidCount}/{openBilliard.participantCount} setor
             </span>
-            <ChevronRight size={14} className="shrink-0 text-soft" />
+            <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-muted-foreground" aria-hidden />
           </Link>
         )}
 
-        <div className="flex gap-2">
-          <Link to="/bills/new" className="btn btn-primary flex-1 py-3">
-            <Camera size={17} />
-            Scan struk
-          </Link>
-          <Link to="/bills/new?manual=1" className="btn btn-ghost shrink-0">
-            <PencilLine size={15} />
-            Manual
-          </Link>
-        </div>
+        {festive.active && <WinterScene bills={boot.bills} />}
+        {festive.active && <StickySanta />}
 
-        <div className="sheet px-3.5">
-          <div className="row justify-between border-b border-line">
-            <span className="text-[0.8rem] text-soft">
-              Belum lo bayar{unpaidCount > 0 ? ` · ${unpaidCount} tagihan` : ''}
-            </span>
-            <span className="num text-[0.85rem] font-bold text-danger">
-              {rupiah(boot.unpaidTotal)}
-            </span>
+        <section className="flex flex-col gap-3" aria-labelledby="home-bills">
+          <Tabs<FilterKey> value={filter} onValueChange={setFilter} labels={{ scrollLeft: 'Geser filter ke kiri', scrollRight: 'Geser filter ke kanan' }}>
+            <TabsList aria-label="Filter tagihan" className="grid h-12 w-full grid-cols-3 gap-0 border border-border p-1">
+              {FILTERS.map((entry) => (
+                <TabsTrigger key={entry.key} value={entry.key} className="h-[38px] w-full text-[15px]">
+                  {entry.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          <div className="flex items-center justify-between px-1 text-xs leading-4 text-muted-foreground">
+            <h2 id="home-bills" className="font-sans font-medium">
+              Tagihan
+            </h2>
+            <span className="num">{bills.length}</span>
           </div>
-          <div className="row justify-between">
-            <span className="text-[0.8rem] text-soft">Ditagih ke lo</span>
-            <span className="num text-[0.85rem] font-bold text-ok">{rupiah(boot.owedToMe)}</span>
-          </div>
-        </div>
-      </div>
 
-      <section className="mt-6">
-        <h2 className="px-4 text-[0.95rem] font-bold">Tagihan</h2>
-        <div className="mt-1 flex gap-4 border-b border-line px-4">
-          {FILTERS.map((entry) => (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => setFilter(entry.key)}
-              className={`-mb-px border-b-2 pb-1.5 text-[0.78rem] ${
-                filter === entry.key
-                  ? 'p6-candy-border border-ink font-semibold text-ink'
-                  : 'border-transparent text-soft'
-              }`}
-            >
-              {entry.label}
-            </button>
-          ))}
-          <span className="num ml-auto pb-1.5 text-[0.7rem] text-soft">{bills.length}</span>
-        </div>
-
-        <div className="mx-4 divide-y divide-line">
           {bills.length === 0 ? (
-            <div className="py-8 text-center">
+            <div className="py-6 text-center">
               {festive.active && <TreeTrio className="mx-auto mb-2 h-16 w-auto" />}
-              <p className="text-sm font-semibold">Belum ada tagihan.</p>
-              <p className="mt-1 text-xs text-soft">Habis main, foto struknya di sini.</p>
+              <p className="text-sm font-medium">Belum ada tagihan.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Habis main, foto struknya di sini.</p>
             </div>
           ) : (
-            bills.map((bill) => <BillCard key={bill.id} bill={bill} />)
+            <div className="overflow-hidden rounded-2xl border border-border">
+              {bills.map((bill) => (
+                <BillCard key={bill.id} bill={bill} />
+              ))}
+            </div>
           )}
-        </div>
-      </section>
-      {festive.active &&
-        createPortal(
-            <button
-              type="button"
-              className="p6-mute"
-              onClick={(event) => void toggleSong(event)}
-              aria-pressed={song === 'playing' || song === 'loading'}
-              aria-label={song === 'playing' || song === 'loading' ? 'Stop lagu Natal' : 'Puter lagu Natal'}
-              title={song === 'playing' || song === 'loading' ? 'Stop lagu' : 'Puter lagu'}
-            >
-              {song === 'playing' || song === 'loading' ? <Square size={16} fill="currentColor" /> : <Music size={20} />}
-            </button>,
-          document.body,
-        )}
+        </section>
+      </div>
+      {musicButton}
     </div>
   );
 }

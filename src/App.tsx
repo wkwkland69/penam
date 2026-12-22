@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import type { Bootstrap } from '../shared/types';
 import { ApiError, api } from './lib/api';
-import BottomNav from './components/BottomNav';
+import BottomNav, { showsBottomNav } from './components/BottomNav';
 import Login from './pages/Login';
 import { RememberAndLogin, nextPath } from './lib/nextPath';
 import Home from './pages/Home';
@@ -13,6 +13,7 @@ import ActivityPage from './pages/ActivityPage';
 import Profile from './pages/Profile';
 import FestiveLayer from './festive/FestiveLayer';
 import { TreeTrio } from './festive/Ornaments';
+import { AppToaster } from './lib/toast';
 
 interface AppContextValue {
   boot: Bootstrap;
@@ -31,10 +32,10 @@ export function useApp(): AppContextValue {
 
 function Splash() {
   return (
-    <div className="safe-top flex min-h-dvh flex-col items-center justify-center gap-3">
+    <div className="safe-top flex min-h-dvh flex-col items-center justify-center gap-2">
       <TreeTrio className="p6-only h-20 w-auto" />
-      <div className="num text-4xl font-black tracking-tight">P6</div>
-      <p className="text-sm text-soft">nyiapin struk…</p>
+      <div className="font-display text-4xl font-semibold tracking-[-0.02em]">P6</div>
+      <p className="text-sm text-muted-foreground">nyiapin struk…</p>
     </div>
   );
 }
@@ -55,10 +56,23 @@ function LiveUpdates({ onChange }: { onChange: () => void }) {
   return null;
 }
 
+/**
+ * Kerangka semua halaman setelah login: satu kolom selebar HP di tengah layar.
+ * Halaman tab (Beranda, Log) dapat ruang kosong di bawah buat nav; halaman dorong ngatur
+ * jarak bawahnya sendiri. Jarak atas (safe area) diurus header tiap halaman (`safe-top`).
+ */
 function AppLayout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const withNav = showsBottomNav(pathname);
   return (
     <>
-      {children}
+      <div
+        className={`mx-auto min-h-dvh w-full max-w-md ${
+          withNav ? 'pb-[calc(env(safe-area-inset-bottom)+7.5rem)]' : ''
+        }`}
+      >
+        {children}
+      </div>
       <BottomNav />
     </>
   );
@@ -98,6 +112,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <FestiveLayer />
+      <AppToaster />
       <Routes>
         <Route
           path="/login"
