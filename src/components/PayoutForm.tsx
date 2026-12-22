@@ -1,90 +1,120 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { useApp } from '../App';
+import { Button } from '@/components/motion/button';
+import { Input } from '@/components/motion/input';
+import { toast } from '@/lib/toast';
 import { ApiError, api } from '../lib/api';
 
 const BANKS = ['BCA', 'Mandiri', 'BNI', 'BRI', 'BSI', 'CIMB Niaga', 'Jago', 'SeaBank', 'blu', 'DANA', 'GoPay', 'OVO', 'ShopeePay'];
 
-export default function PayoutForm() {
+export default function PayoutForm({ onDone }: { onDone?: () => void }) {
   const { boot, refresh } = useApp();
   const saved = boot.me.payout;
   const [bank, setBank] = useState(saved?.bank ?? '');
   const [number, setNumber] = useState(saved?.number ?? '');
   const [holder, setHolder] = useState(saved?.holder ?? '');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState<'save' | 'clear' | null>(null);
   const [error, setError] = useState('');
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setMessage('');
-    setError('');
-    const clearing = !bank && !number.trim();
-    if (!clearing && (!bank || !number.trim())) {
-      setError('Bank sama nomornya diisi dua-duanya ya.');
-      return;
-    }
-    setBusy(true);
+  async function send(clearing: boolean) {
+    setBusy(clearing ? 'clear' : 'save');
     try {
       const { user } = await api.setPayout(
         boot.me.id,
         clearing ? null : { bank, number, holder: holder.trim() || null },
       );
       setNumber(user.payout?.number ?? '');
-      if (clearing) setHolder('');
+      if (clearing) {
+        setBank('');
+        setHolder('');
+      }
       await refresh();
-      setMessage(clearing ? 'Rekening dihapus.' : 'Kesimpen.');
+      toast.success(clearing ? 'Rekening dihapus.' : 'Kesimpen.');
+      onDone?.();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal nyimpen rekening.');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault();
+    setError('');
+    const clearing = !bank && !number.trim();
+    if (!clearing && (!bank || !number.trim())) {
+      setError('Bank sama nomornya diisi dua-duanya ya.');
+      return;
+    }
+    void send(clearing);
   }
 
   // Nama bank di luar daftar (kalau pernah keisi) tetap kepilih.
   const options = bank && !BANKS.includes(bank) ? [bank, ...BANKS] : BANKS;
 
   return (
-    <form onSubmit={save} className="sheet mx-4 mt-2 px-4 py-3.5">
-      <h2 className="text-[0.95rem] font-bold">Rekening gue</h2>
-      <p className="mt-0.5 text-[0.72rem] text-soft">Muncul di tagihan yang lo talangin.</p>
-      <div className="mt-2 grid grid-cols-[7.5rem_1fr] gap-2">
-        <select
-          className="field text-sm"
-          value={bank}
-          onChange={(event) => setBank(event.target.value)}
-          aria-label="Bank atau e-wallet"
-        >
-          <option value="">Bank…</option>
+    <form onSubmit={save} className="flex flex-col gap-3">
+      <div>
+        <p id="payout-bank" className="px-1 text-sm font-medium">
+          Bank atau e-wallet
+        </p>
+        <div role="group" aria-labelledby="payout-bank" className="mt-1.5 flex flex-wrap gap-2">
           {options.map((option) => (
-            <option key={option} value={option}>
+            <Button
+              key={option}
+              variant={bank === option ? 'primary' : 'secondary'}
+              aria-pressed={bank === option}
+              className="px-4"
+              // Tap lagi buat batal milih (sama kayak pilihan kosong "Bank…").
+              onClick={() => setBank(bank === option ? '' : option)}
+            >
               {option}
-            </option>
+            </Button>
           ))}
-        </select>
-        <input
-          className="field num text-sm"
-          value={number}
-          onChange={(event) => setNumber(event.target.value)}
-          inputMode="numeric"
-          placeholder="nomor rekening / HP"
-          aria-label="Nomor rekening"
-        />
+        </div>
       </div>
-      <input
-        className="field mt-2 text-sm"
+      <Input
+        label="Nomor rekening / HP"
+        value={number}
+        onChange={setNumber}
+        inputMode="numeric"
+        placeholder="nomor rekening / HP"
+        aria-label="Nomor rekening"
+        classNames={{ input: 'num' }}
+      />
+      <Input
+        label="Atas nama (opsional)"
         value={holder}
-        onChange={(event) => setHolder(event.target.value)}
+        onChange={setHolder}
         maxLength={60}
         placeholder="atas nama (opsional)"
         aria-label="Nama pemilik rekening"
       />
-      {error && <p className="mt-2 text-[0.72rem] text-danger">{error}</p>}
-      {message && <p className="mt-2 text-[0.72rem] text-ok">{message}</p>}
-      <button type="submit" className="btn btn-primary mt-2 w-full py-2 text-xs" disabled={busy}>
-        {busy && <Loader2 size={14} className="animate-spin" />} Simpan rekening
-      </button>
+      {error && (
+        <p role="alert" className="px-1 text-xs text-danger">
+          {error}
+        </p>
+      )}
+      <Button type="submit" size="lg" className="w-full" disabled={busy !== null}>
+        {busy === 'save' && <Loader2 size={16} className="animate-spin" />} Simpan rekening
+      </Button>
+      {saved && (
+        <Button
+          variant="ghost"
+          size="lg"
+          className="w-full text-danger hover:text-danger"
+          disabled={busy !== null}
+          onClick={() => {
+            setError('');
+            void send(true);
+          }}
+        >
+          {busy === 'clear' ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} aria-hidden />}
+          Hapus rekening
+        </Button>
+      )}
     </form>
   );
 }
