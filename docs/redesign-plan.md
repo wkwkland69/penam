@@ -48,9 +48,9 @@ Cara pasangnya salin manual dari repo beUI (README-nya ngebolehin), bukan `shadc
 
 Yang dibikin sendiri karena ga ada di library: cahaya hero di kartu Beranda (`HeroLight`, shader WebGL dari prototype), tumpukan kartu tagihan, struk + cap LUNAS, avatar (beUI cuma punya grup), kolom tanggal, peta lokasi.
 
-## Fase 2 — halaman
+## Fase 2 — halaman (selesai, nunggu review lokal)
 
-Urutan: 2a dulu sendirian (dia bikin komponen bareng), lalu 2b–2d bareng.
+Urutan: 2a dulu sendirian (dia bikin komponen bareng), lalu 2b–2d bareng. Tiap bagian satu commit.
 
 | Bagian | File | Isi |
 |---|---|---|
@@ -77,5 +77,7 @@ Urutan: 2a dulu sendirian (dia bikin komponen bareng), lalu 2b–2d bareng.
 ## Yang belum pasti
 
 - `package-lock.json` berubah lebih banyak dari enam paket baru, karena npm nulis ulang sebagian entri. Alamat mirror di lockfile dibiarin sama kayak aslinya.
-- Adegan langit malam Mode Natal di Beranda: belum diputusin tetap ada atau dibuang.
-- Kolom isian, peta, dan pesan error asli belum pernah dilihat di tampilan baru sebelum fase 2 jalan.
+- Adegan langit malam Mode Natal di Beranda: belum diputusin tetap ada atau dibuang. Sekarang masih ada, di bawah daftar tagihan.
+- Peta lokasi belum pernah kelihatan di tampilan baru (server petanya keblokir di tempat ngerjain). Foto ber-GPS dan scan struk beneran (butuh LLM) juga belum dicoba.
+- Catat: pratinjau "Bagian tiap orang" di langkah Cek belum ada, karena app lama ga ngitungnya di halaman itu. Tombol back browser keluar halaman, bukan mundur selangkah.
+- Yang berubah perilakunya (bukan cuma tampilan), semuanya ngikutin prototype: baris Log bisa ditap, tombol "Hapus rekening", foto struk kebuka di penampil layar penuh, "Tambah item" di detail jadi sheet, baris "Jam main" di langkah Item/Cek.
