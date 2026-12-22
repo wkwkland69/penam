@@ -1,18 +1,186 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/jetbrains-mono";
 @import "./festive/festive.css";
 
+/* Mode gelap ngikutin sistem: index.html masang kelas .dark di <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Token dasar: susunan beUI (github.com/starc007/ui-components, brand.md), warna dari prototype redesign. */
+:root {
+  --font-ui: "Inter Variable";
+  --font-head: "Plus Jakarta Sans Variable";
+  --font-code: "JetBrains Mono Variable";
+
+  --background: #e8e6e1;
+  --foreground: #0b0b0b;
+  --card: #f1efeb;
+  --muted-foreground: #636363;
+  --border: rgb(11 11 11 / 0.09);
+  --border-strong: rgb(11 11 11 / 0.14);
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --accent: #1d4ed8;
+  --accent-fg: #ffffff;
+  --danger: #e5484d;
+  --glass-bg: rgb(255 255 255 / 0.55);
+  --glass-border: rgb(11 11 11 / 0.08);
+  --glass-strong-bg: rgb(255 255 255 / 0.7);
+  --glass-thin-bg: rgb(255 255 255 / 0.45);
+  --neon: var(--accent);
+
+  /* Warna status: teks, latar tipis, garis. Satu warna satu arti. */
+  --success: #047857;
+  --success-bg: rgb(16 185 129 / 0.12);
+  --success-bd: rgb(16 185 129 / 0.32);
+  --warning: #b45309;
+  --warning-bg: rgb(245 158 11 / 0.12);
+  --warning-bd: rgb(245 158 11 / 0.32);
+  --info: #1d4ed8;
+  --info-bg: rgb(37 99 235 / 0.1);
+  --info-bd: rgb(37 99 235 / 0.3);
+  --error: #c62828;
+  --error-bg: rgb(229 72 77 / 0.1);
+  --error-bd: rgb(229 72 77 / 0.32);
+
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--card);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--card);
+  --accent-foreground: var(--accent-fg);
+  --destructive: var(--danger);
+  --input: var(--border);
+  --ring: var(--border-strong);
+}
+
+.dark {
+  --background: #151515;
+  --foreground: #f3f3f3;
+  --card: #1c1c1c;
+  --muted-foreground: #8f8f8f;
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.13);
+  --primary: #f5f5f5;
+  --primary-foreground: #151515;
+  --accent: #2f62e8;
+  --danger: #ff6b6b;
+  --glass-bg: rgb(28 28 28 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-strong-bg: rgb(28 28 28 / 0.6);
+  --glass-thin-bg: rgb(21 21 21 / 0.45);
+
+  --success: #34d399;
+  --success-bg: rgb(52 211 153 / 0.13);
+  --success-bd: rgb(52 211 153 / 0.34);
+  --warning: #fbbf24;
+  --warning-bg: rgb(251 191 36 / 0.13);
+  --warning-bd: rgb(251 191 36 / 0.34);
+  --info: #8fb0ff;
+  --info-bg: rgb(96 140 255 / 0.14);
+  --info-bd: rgb(96 140 255 / 0.36);
+  --error: #ff7b7b;
+  --error-bg: rgb(255 107 107 / 0.13);
+  --error-bd: rgb(255 107 107 / 0.36);
+}
+
+@theme inline {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-neon: var(--neon);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-success-bd: var(--success-bd);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-bd: var(--warning-bd);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-info-bd: var(--info-bd);
+  --color-error: var(--error);
+  --color-error-bg: var(--error-bg);
+  --color-error-bd: var(--error-bd);
+
+  /* Nama token lama P6, dipetakan ke token baru supaya halaman yang belum pindah tetap kebaca. Hapus kalau semua udah pindah. */
+  --color-paper: var(--background);
+  --color-ink: var(--foreground);
+  --color-soft: var(--muted-foreground);
+  --color-line: var(--border-strong);
+  --color-accent-soft: var(--info-bg);
+  --color-ok: var(--success);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-code), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-display: var(--font-head), var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+}
+
 @theme {
-  --color-paper: #f6f2e7;
-  --color-card: #fffcf4;
-  --color-ink: #15140f;
-  --color-soft: #6f6757;
-  --color-line: #ded5c1;
-  --color-accent: #f5c518;
-  --color-accent-soft: #fbecb4;
-  --color-ok: #1c7c54;
-  --color-danger: #b23a2b;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --animate-action-copy: action-copy 520ms var(--ease-out) both;
+  --animate-action-send: action-send 520ms var(--ease-out) both;
+  @keyframes action-send {
+    0%, 100% { transform: translate(0, 0); }
+    45% { transform: translate(2px, -2px); }
+  }
+  @keyframes action-copy {
+    0%, 100% { transform: translate(0, 0); }
+    40% { transform: translate(1.5px, -1.5px); }
+    70% { transform: translate(-1px, 1px); }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    scrollbar-width: none;
+  }
+  .press {
+    transition: transform 120ms var(--ease-out);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
 }
 
 @layer base {
