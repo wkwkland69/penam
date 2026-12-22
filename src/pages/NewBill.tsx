@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   Camera,
-  Check,
+  ChevronRight,
   LocateFixed,
   Loader2,
   MapPin,
   Plus,
   Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
 import type {
   BillLocation,
@@ -33,6 +32,20 @@ import { fileToJpegDataUrl } from '../lib/image';
 import { readJpegGps } from '../lib/exif';
 import { clearPendingScan, loadPendingScan, savePendingScan } from '../lib/pendingScan';
 import LocationMap, { preloadMap } from '../components/LocationMap';
+import {
+  AdaptiveStepper,
+  AdaptiveStepperDecrement,
+  AdaptiveStepperIncrement,
+  AdaptiveStepperValue,
+} from '@/components/motion/adaptive-stepper';
+import { BottomSheet } from '@/components/motion/bottom-sheet';
+import { Button, ButtonLink } from '@/components/motion/button';
+import { Checkbox } from '@/components/motion/checkbox';
+import { Input } from '@/components/motion/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/motion/select';
+import { Switch } from '@/components/motion/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/motion/tabs';
+import { cn } from '@/lib/utils';
 
 type DraftLocation = BillLocation & { approximate?: boolean };
 
@@ -58,7 +71,7 @@ const LOCATION_CAPTION: Record<BillLocation['source'], string> = {
   device: 'Dari lokasi HP',
   manual: 'Diisi manual',
 };
-import { categoryLabel, minutesLabel, rupiah, todayIso } from '../lib/format';
+import { categoryLabel, dateLabel, minutesLabel, rupiah, todayIso } from '../lib/format';
 
 let seq = 0;
 function nextKey(): string {
@@ -345,6 +358,86 @@ function newItem(overrides: Partial<DraftItem> = {}): DraftItem {
   };
 }
 
+/** Langkah tampilan: 1 foto/scan, 2 peserta, 3 item, 4 cek. */
+type Step = 1 | 2 | 3 | 4;
+type Sheet =
+  | { kind: 'item'; key: string }
+  | { kind: 'info'; focus: 'title' | 'venue' | 'date' | 'notes' }
+  | { kind: 'location' };
+
+const STEP_TITLE: Record<Step, string> = { 1: 'Catat tagihan', 2: 'Peserta', 3: 'Item', 4: 'Cek' };
+const SHEET_LABELS = { close: 'Tutup' };
+const FIELD = { field: 'border-border-strong' };
+
+function Group({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn('divide-y divide-border rounded-2xl border border-border', className)}>{children}</div>;
+}
+
+/** Baris "label · nilai >" yang kebuka jadi sheet. */
+function NavRow({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      pressScale={1}
+      onClick={onClick}
+      className="h-auto min-h-14 w-full justify-between gap-3 rounded-none px-4 py-2 text-base font-normal text-foreground first:rounded-t-2xl last:rounded-b-2xl"
+    >
+      <span className="shrink-0">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+        <span className="truncate">{value}</span>
+        <ChevronRight size={18} strokeWidth={1.8} className="shrink-0" aria-hidden />
+      </span>
+    </Button>
+  );
+}
+
+function MoneyRow({ label, value, className }: { label: string; value: string; className?: string }) {
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-3 px-4">
+      <span>{label}</span>
+      <span className={cn('num text-muted-foreground', className)}>{value}</span>
+    </div>
+  );
+}
+
+/** Pil pilihan (menyala = kepilih). */
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <Button variant={on ? 'primary' : 'outline'} aria-pressed={on} className="max-w-full px-4" onClick={onClick}>
+      <span className="truncate">{children}</span>
+    </Button>
+  );
+}
+
+/** Baris bercentang: seluruh baris bisa ditekan, fokus keyboard cukup di centangnya. */
+function CheckRow({
+  label,
+  checked,
+  onToggle,
+  children,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-14 items-center pr-1.5">
+      <Button
+        variant="ghost"
+        pressScale={1}
+        tabIndex={-1}
+        aria-hidden
+        onClick={onToggle}
+        className="h-auto min-h-14 min-w-0 flex-1 justify-start gap-3 rounded-none bg-transparent px-4 text-left font-normal text-foreground hover:bg-transparent"
+      >
+        {children}
+      </Button>
+      <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={label} className="h-11 w-11 justify-center" />
+    </div>
+  );
+}
+
 export default function NewBill() {
   const { boot, refresh } = useApp();
   const navigate = useNavigate();
@@ -399,6 +492,21 @@ export default function NewBill() {
   const [addingMember, setAddingMember] = useState(false);
   const [jarvisIndex, setJarvisIndex] = useState(() => randomJarvisIndex());
   const [writing, setWriting] = useState(false);
+  // Murni tampilan: langkah yang dibuka, udah pernah lewat layar hasil scan, dan sheet yang kebuka.
+  const [ui, setUi] = useState<{ step: Step; seen: boolean; sheet: Sheet | null }>({
+    step: 1,
+    seen: false,
+    sheet: null,
+  });
+
+  function goStep(step: Step) {
+    setUi((prev) => ({ step, seen: prev.seen || step > 1, sheet: null }));
+    setError(''); // pesan error nempel di langkahnya; submit ngisi lagi setelah pindah.
+    window.scrollTo(0, 0);
+  }
+  const openSheet = (sheet: Sheet) => setUi((prev) => ({ ...prev, sheet }));
+  const closeSheet = () => setUi((prev) => ({ ...prev, sheet: null }));
+  const resetSeen = () => setUi((prev) => ({ ...prev, seen: false }));
 
   useEffect(() => {
     if (!scanning) return;
@@ -916,10 +1024,12 @@ export default function NewBill() {
     if (writing) return;
     setError('');
     if (!title.trim()) {
+      goStep(4);
       setError('Kasih judul dulu, misal "Billiard Sabtu".');
       return;
     }
     if (!items.some((item) => item.total > 0)) {
+      goStep(3);
       setError('Isi minimal satu nominal item.');
       return;
     }
@@ -930,11 +1040,13 @@ export default function NewBill() {
         Object.keys(cleanPortions(item.portions, participants.map((user) => user.id))).length === 0,
     );
     if (badPortions) {
+      goStep(3);
       setError(`Item "${badPortions.name || 'tanpa nama'}": isi jatah per orang (berapa porsi/botol).`);
       return;
     }
     const badAssigned = items.find((item) => item.splitMode === 'assigned' && !item.assignedUserId);
     if (badAssigned) {
+      goStep(3);
       setError(`Item "${badAssigned.name || 'tanpa nama'}" ditanggung siapa? Pilih orangnya.`);
       return;
     }
@@ -1004,619 +1116,569 @@ export default function NewBill() {
     }
   }
 
+  // Mode manual mulai dari peserta. Pertanyaan meja billiard muncul di atas langkah peserta.
+  const view: Step = manualMode
+    ? (Math.max(ui.step, 2) as Step)
+    : ask && ui.step === 1
+      ? 2
+      : ui.step;
+  // Hasil scan ditulis pelan-pelan di satu halaman utuh (lokasi, judul, durasi, item), baru masuk ke langkah-langkah.
+  const autofill = view === 1 && scanDone && !scanning && !scanError && (writing || !ui.seen);
+  const scanFailed = view === 1 && Boolean(scanError && photo) && !scanning;
+  const participantIds = participants.map((user) => user.id);
+  const sheet = ui.sheet;
+  const sheetItem = sheet?.kind === 'item' ? items.find((item) => item.key === sheet.key) : undefined;
+  const nameOf = (id: string) => boot.users.find((user) => user.id === id)?.name ?? '?';
+  const locationText = location
+    ? LOCATION_CAPTION[location.source] + (location.approximate ? ' · perkiraan' : '')
+    : scanning || findingPlace
+      ? 'JARVIS nyari…'
+      : 'Belum ada';
+
+  /** Siapa aja yang kena item ini (buat inisial di baris). */
+  function sharersOf(item: DraftItem): string[] {
+    if (item.splitMode === 'assigned') return item.assignedUserId ? [item.assignedUserId] : [];
+    if (item.splitMode === 'portions') return Object.keys(cleanPortions(item.portions, participantIds));
+    if (item.splitMode === 'shared') return resolveSharedUsers(item.sharedUserIds, participantIds);
+    return participantIds;
+  }
+
+  const locationBlock = (
+    <div ref={locationBlockRef} className="scroll-mt-3 space-y-2">
+      {location ? (
+        <LocationMap
+          lat={location.lat}
+          lng={location.lng}
+          label={venue.trim() || location.label}
+          caption={LOCATION_CAPTION[location.source] + (location.approximate ? ' · perkiraan' : '')}
+          approximate={location.approximate}
+          flyDurationMs={MAP_FLY_MS}
+          onReady={handleMapReady}
+          onArrive={handleMapArrive}
+        />
+      ) : (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border-strong px-4 py-3">
+          <MapPin size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+          <p className="flex-1 text-xs leading-4 text-muted-foreground">
+            {scanning || findingPlace
+              ? 'JARVIS nyari lokasinya dari struk…'
+              : 'Belum ada lokasi. Diambil dari GPS foto atau alamat di struk.'}
+          </p>
+        </div>
+      )}
+      <Button variant="secondary" className="w-full" onClick={pickDeviceLocation} disabled={locating}>
+        {locating ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <LocateFixed size={14} aria-hidden />}
+        {location ? 'Ganti ke lokasi HP' : 'Pakai lokasi sekarang'}
+      </Button>
+      {location && (
+        <Button
+          variant="outline"
+          className="w-full text-danger hover:text-danger"
+          onClick={() => {
+            setLocation(null);
+            setLocationNote('');
+          }}
+        >
+          Hapus lokasi
+        </Button>
+      )}
+      {locationNote && <p className="px-1 text-xs leading-4 text-muted-foreground">{locationNote}</p>}
+    </div>
+  );
+
+  const infoRows = (
+    <Group>
+      <NavRow label="Judul" value={title || 'Belum diisi'} onClick={() => openSheet({ kind: 'info', focus: 'title' })} />
+      <NavRow label="Tempat" value={venue || 'Belum diisi'} onClick={() => openSheet({ kind: 'info', focus: 'venue' })} />
+      <NavRow
+        label="Tanggal"
+        value={billDate ? dateLabel(billDate) : 'Pilih tanggal'}
+        onClick={() => openSheet({ kind: 'info', focus: 'date' })}
+      />
+      {!autofill && <NavRow label="Lokasi" value={locationText} onClick={() => openSheet({ kind: 'location' })} />}
+      <NavRow label="Catatan" value={notes || 'Belum ada'} onClick={() => openSheet({ kind: 'info', focus: 'notes' })} />
+    </Group>
+  );
+
+  const durationBlock = isBilliard && (
+    <div ref={minutesRef} className="rounded-2xl border border-border px-4 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <span>Durasi meja</span>
+        <span className="num text-sm text-muted-foreground">
+          {tableMinutes > 0 ? minutesLabel(tableMinutes) : 'belum diisi'}
+        </span>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <AdaptiveStepper value={tableMinutes} min={0} max={Math.max(24 * 60, tableMinutes)} aria-label="Durasi meja">
+          <AdaptiveStepperDecrement
+            aria-label="Kurangi durasi meja 30 menit"
+            onClick={(event) => {
+              event.preventDefault();
+              setTableMinutes((value) => stepMinutes(value, -30));
+            }}
+          />
+          <AdaptiveStepperValue className="num px-1 text-sm">{(value) => minutesLabel(value)}</AdaptiveStepperValue>
+          <AdaptiveStepperIncrement
+            aria-label="Tambah durasi meja 30 menit"
+            onClick={(event) => {
+              event.preventDefault();
+              setDurationHint(false);
+              setTableMinutes((value) => stepMinutes(value, 30));
+            }}
+          />
+        </AdaptiveStepper>
+        <Button
+          variant="outline"
+          aria-label="Tambah durasi meja 1 jam"
+          onClick={() => {
+            setDurationHint(false);
+            setTableMinutes((value) => stepMinutes(value, 60));
+          }}
+        >
+          +1j
+        </Button>
+      </div>
+      {durationHint && (
+        <p className="mt-2 text-xs font-medium leading-4 text-danger">
+          JARVIS ga nemu total jam main di struk. Isi pakai tombol di atas.
+        </p>
+      )}
+    </div>
+  );
+
+  const itemList = (
+    <Group>
+      {items.map((item) => {
+        const sharers = sharersOf(item);
+        const extra = ['tax', 'service', 'discount'].includes(item.category);
+        return (
+          <div
+            key={item.key}
+            ref={(node) => {
+              if (node) itemRefs.current.set(item.key, node);
+              else itemRefs.current.delete(item.key);
+            }}
+          >
+            <Button
+              variant="ghost"
+              pressScale={1}
+              onClick={() => openSheet({ kind: 'item', key: item.key })}
+              className="h-auto min-h-16 w-full justify-between gap-3 rounded-none px-4 py-2.5 text-left font-normal text-foreground"
+            >
+              <span className="min-w-0 flex-1">
+                <span className={cn('block truncate text-base font-medium', !item.name && 'text-muted-foreground')}>
+                  {item.name || 'Nama item'}
+                </span>
+                <span className="mt-1 flex items-center gap-2">
+                  <span className="shrink-0 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] leading-4 text-muted-foreground">
+                    {extra ? categoryLabel(item.category) : MODE_LABEL[item.splitMode]}
+                  </span>
+                  {!extra && (
+                    <span className="flex min-w-0 -space-x-1 overflow-hidden">
+                      {sharers.map((id) => (
+                        <Avatar key={id} name={nameOf(id)} size={20} />
+                      ))}
+                    </span>
+                  )}
+                  {item.noTax && !extra && (
+                    <span className="truncate text-[11px] text-muted-foreground">tanpa pajak</span>
+                  )}
+                </span>
+              </span>
+              <span className="num shrink-0 text-base font-semibold">{rupiah(item.total)}</span>
+              <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-muted-foreground" aria-hidden />
+            </Button>
+          </div>
+        );
+      })}
+      <Button
+        variant="ghost"
+        pressScale={1}
+        onClick={() => {
+          const item = newItem();
+          setItems((rows) => [...rows, item]);
+          openSheet({ kind: 'item', key: item.key });
+        }}
+        className="h-auto min-h-14 w-full justify-start gap-3 rounded-none rounded-b-2xl px-4 text-base text-foreground"
+      >
+        <Plus size={18} aria-hidden /> Tambah item
+      </Button>
+    </Group>
+  );
+
+  const totals = (
+    <Group>
+      <MoneyRow label="Subtotal" value={rupiah(subtotal)} />
+      {tax > 0 && <MoneyRow label="Pajak" value={rupiah(tax)} />}
+      {service > 0 && <MoneyRow label="Service" value={rupiah(service)} />}
+      {discount > 0 && <MoneyRow label="Diskon" value={`− ${rupiah(discount)}`} className="text-success" />}
+    </Group>
+  );
+
+  /** Ringkasan jam main di langkah Item & Cek: meja baru ketahuan setelah item diisi, jadi dikasih jalan balik. */
+  const minutesSummary = isBilliard && (
+    <Group>
+      <NavRow
+        label="Jam main"
+        value={tableMinutes > 0 ? `meja ${minutesLabel(tableMinutes)} · total ${minutesLabel(minuteSum)}` : 'durasi belum diisi'}
+        onClick={() => goStep(2)}
+      />
+    </Group>
+  );
+
+  const totalBar = (
+    <div className="flex items-baseline justify-between gap-3 px-1">
+      <span className="text-[13px] text-muted-foreground">Total · {items.length} item</span>
+      <span className="num text-xl font-semibold">{rupiah(total)}</span>
+    </div>
+  );
+
   return (
-    <div className="pb-28">
+    <div className="flex min-h-dvh flex-col">
       <PageHeader
-        title="Catat tagihan"
-        subtitle={manualMode ? 'Isi manual, tanpa foto struk' : 'Foto struk, JARVIS yang baca'}
+        title={STEP_TITLE[view]}
+        subtitle={view === 1 || (manualMode && view === 2) ? (manualMode ? 'Isi manual, tanpa foto struk' : 'Foto struk, JARVIS yang baca') : undefined}
+        right={<span className="num text-xs text-muted-foreground">{view}/4</span>}
+        onBack={view === 1 || (manualMode && view === 2) ? undefined : () => goStep((view - 1) as Step)}
       />
 
-      <form onSubmit={submit} className="space-y-3 px-4">
+      <form onSubmit={submit} className="flex flex-1 flex-col">
         {!manualMode && (
-          <div className="sheet p-3.5">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handlePhoto}
-            />
-
-            {photo || scanning ? (
-              <div>
-                {scanning && (
-                  <div className="mb-2.5">
-                    <p className="flex items-center gap-1.5 text-[0.78rem] font-semibold">
-                      <Loader2 size={14} className="animate-spin" />
-                      JARVIS lagi baca
-                    </p>
-                    <p className="mt-1 text-[0.75rem] leading-snug text-soft">{jarvisLine}</p>
-                  </div>
-                )}
-                {photo && (
-                <div className="relative overflow-hidden rounded-lg">
-                  <img src={photo} alt="Preview struk" className="max-h-52 w-full object-cover" />
-                  {scanning && (
-                    <motion.div
-                      className="pointer-events-none absolute inset-x-0 h-10 bg-gradient-to-b from-transparent via-accent/70 to-transparent"
-                      initial={{ top: '-15%' }}
-                      animate={{ top: '105%' }}
-                      transition={{ repeat: Infinity, duration: 1.6, ease: 'linear' }}
-                    />
-                  )}
-                </div>
-                )}
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-ghost flex-1 py-2 text-xs"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={scanning}
-                  >
-                    <Camera size={14} /> Ganti foto
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn flex-1 py-2 text-xs ${scanError ? 'btn-accent' : 'btn-ghost'}`}
-                    onClick={() => photo && void runScan(photo)}
-                    disabled={scanning}
-                  >
-                    {scanning ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Sparkles size={14} />
-                    )}
-                    {scanning ? 'Baca…' : 'Baca ulang'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="btn btn-primary w-full py-3"
-                >
-                  <Camera size={17} /> Foto struk
-                </button>
-                <p className="mt-2 text-center text-[0.7rem] leading-snug text-soft">
-                  JARVIS baca item, harga, pajak, sama durasi meja.
-                </p>
-                <Link
-                  to="/bills/new?manual=1"
-                  className="mt-1 block text-center text-[0.7rem] font-semibold underline underline-offset-2"
-                >
-                  Ga ada struk? Isi manual
-                </Link>
-              </div>
-            )}
-
-            {scanNote && !scanning && (
-              <p className="mt-3 text-[0.72rem] leading-snug text-soft">{scanNote}</p>
-            )}
-            {scanError && (
-              <p className="mt-3 text-[0.72rem] leading-snug text-danger">{scanError}</p>
-            )}
-          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              if (event.target.files?.length) resetSeen();
+              void handlePhoto(event);
+            }}
+          />
         )}
 
-        {showForm && (
-          <>
-            <div ref={formRef} className="sheet scroll-mt-3 space-y-2.5 p-3.5">
-              <div ref={locationBlockRef} className="scroll-mt-3">
-                <div className="mb-1 flex items-center justify-between">
-                  <span className="label mb-0">Lokasi</span>
-                  {location && (
-                    <button
-                      type="button"
-                      className="flex items-center gap-1 text-[0.68rem] font-semibold text-soft"
-                      onClick={() => {
-                        setLocation(null);
-                        setLocationNote('');
-                      }}
+        <div ref={formRef} className="flex flex-1 scroll-mt-3 flex-col gap-3 px-4 pb-4 pt-3">
+          {view === 1 && !manualMode && (
+            <>
+              {photo || scanning ? (
+                <>
+                  {photo && (
+                    <div
+                      className={cn(
+                        'relative mx-auto w-fit max-w-full overflow-hidden rounded-2xl border border-border',
+                        autofill && 'w-full',
+                      )}
                     >
-                      <X size={12} /> Hapus
-                    </button>
+                      <img
+                        src={photo}
+                        alt="Preview struk"
+                        className={cn('max-h-52 max-w-full object-cover', autofill ? 'w-full' : 'min-w-36')}
+                      />
+                      {scanning && (
+                        <motion.div
+                          className="pointer-events-none absolute inset-x-0 h-10 bg-gradient-to-b from-transparent via-accent/70 to-transparent"
+                          initial={{ top: '-15%' }}
+                          animate={{ top: '105%' }}
+                          transition={{ repeat: Infinity, duration: 1.6, ease: 'linear' }}
+                        />
+                      )}
+                    </div>
                   )}
-                </div>
-                {location ? (
-                  <LocationMap
-                    lat={location.lat}
-                    lng={location.lng}
-                    label={venue.trim() || location.label}
-                    caption={
-                      LOCATION_CAPTION[location.source] + (location.approximate ? ' · perkiraan' : '')
-                    }
-                    approximate={location.approximate}
-                    flyDurationMs={MAP_FLY_MS}
-                    onReady={handleMapReady}
-                    onArrive={handleMapArrive}
-                  />
-                ) : (
-                  <div className="flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5">
-                    <MapPin size={15} className="shrink-0 text-soft" />
-                    <p className="flex-1 text-[0.72rem] leading-snug text-soft">
-                      {scanning || findingPlace
-                        ? 'JARVIS nyari lokasinya dari struk…'
-                        : 'Belum ada lokasi. Diambil dari GPS foto atau alamat di struk.'}
-                    </p>
-                  </div>
-                )}
-                <div className="mt-1.5 flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="chip gap-1"
-                    onClick={pickDeviceLocation}
-                    disabled={locating}
+                  {scanning && (
+                    <>
+                      <div className="text-center" role="status">
+                        <p className="font-display text-xl font-semibold leading-[26px]">JARVIS lagi baca</p>
+                        <p className="mt-1 min-h-10 text-[13px] leading-5 text-muted-foreground">{jarvisLine}</p>
+                      </div>
+                      <Group>
+                        {['w-40', 'w-28', 'w-36'].map((width) => (
+                          <div key={width} className="flex h-14 animate-pulse items-center justify-between px-4" aria-hidden>
+                            <span className={cn('h-3 rounded-full bg-border-strong', width)} />
+                            <span className="h-3 w-16 rounded-full bg-border-strong" />
+                          </div>
+                        ))}
+                      </Group>
+                      <p className="text-center text-[13px] leading-5 text-muted-foreground">
+                        Boleh ditinggal. Scan jalan terus walau HP dikunci.
+                      </p>
+                    </>
+                  )}
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-2 pt-[12dvh] text-center">
+                  <Camera size={44} strokeWidth={1.5} className="text-muted-foreground" aria-hidden />
+                  <p className="max-w-[260px] text-[15px] leading-[22px] text-muted-foreground">
+                    JARVIS baca item, harga, pajak, sama durasi meja.
+                  </p>
+                  <Button size="lg" className="mt-3 w-full" onClick={() => fileRef.current?.click()}>
+                    <Camera size={18} aria-hidden /> Foto struk
+                  </Button>
+                  <ButtonLink
+                    href="/bills/new?manual=1"
+                    variant="ghost"
+                    onClick={(event) => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      event.preventDefault();
+                      navigate('/bills/new?manual=1');
+                    }}
                   >
-                    {locating ? <Loader2 size={12} className="animate-spin" /> : <LocateFixed size={12} />}
-                    {location ? 'Ganti ke lokasi HP' : 'Pakai lokasi sekarang'}
-                  </button>
+                    Ga ada struk? Isi manual
+                  </ButtonLink>
                 </div>
-                {locationNote && (
-                  <p className="mt-1.5 text-[0.7rem] leading-snug text-soft">{locationNote}</p>
-                )}
-              </div>
+              )}
 
-              <label className="block">
-                <span className="label">Judul</span>
-                <input
-                  ref={titleRef}
-                  className="field"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder={isBilliard ? 'Billiard Sabtu' : 'Nongkrong malam'}
-                />
-              </label>
-
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="label">Tempat</span>
-                  <input
-                    className="field"
-                    value={venue}
-                    onChange={(event) => setVenue(event.target.value)}
-                    placeholder="Penam Billiard"
-                  />
-                </label>
-                <label className="block">
-                  <span className="label">Tanggal</span>
-                  <DateField value={billDate} onChange={setBillDate} />
-                </label>
-              </div>
-
-
-              <label className="block">
-                <span className="label">Yang nalangin</span>
-                <select
-                  className="field"
-                  value={payerId}
-                  onChange={(event) => changePayer(event.target.value)}
+              {scanNote && !scanning && (
+                <p className="px-1 text-center text-[13px] leading-5 text-muted-foreground">{scanNote}</p>
+              )}
+              {scanError && (
+                <p
+                  role="alert"
+                  className="rounded-2xl border border-error-bd bg-error-bg px-4 py-3 text-center text-sm leading-5 text-error"
                 >
-                  {boot.users.map((user) => (
-                    <option key={user.id} value={user.id}>
-                      {user.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  {scanError}
+                </p>
+              )}
 
-              {isBilliard && (
-                <div ref={minutesRef}>
-                  <div className="mb-1 flex items-baseline justify-between">
-                    <span className="text-[0.7rem] font-semibold text-soft">Durasi meja</span>
-                    <span className="num text-[0.85rem] font-bold">
-                      {tableMinutes > 0 ? minutesLabel(tableMinutes) : 'belum diisi'}
-                    </span>
-                  </div>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      className="chip"
-                      disabled={tableMinutes <= 0}
-                      onClick={() => setTableMinutes((value) => stepMinutes(value, -30))}
-                    >
-                      −30m
-                    </button>
-                    <button
-                      type="button"
-                      className="chip"
-                      onClick={() => {
-                        setDurationHint(false);
-                        setTableMinutes((value) => stepMinutes(value, 30));
-                      }}
-                    >
-                      +30m
-                    </button>
-                    <button
-                      type="button"
-                      className="chip"
-                      onClick={() => {
-                        setDurationHint(false);
-                        setTableMinutes((value) => stepMinutes(value, 60));
-                      }}
-                    >
-                      +1j
-                    </button>
-                  </div>
-                  {durationHint && (
-                    <p className="mt-1.5 text-[0.7rem] font-semibold text-danger">
-                      JARVIS ga nemu total jam main di struk. Isi pakai tombol di atas.
-                    </p>
+              {photo && !scanning && (
+                <div className={cn('flex gap-2', scanFailed ? 'flex-col' : 'flex-row-reverse')}>
+                  <Button
+                    size={scanFailed ? 'lg' : 'md'}
+                    variant={scanFailed ? 'primary' : 'secondary'}
+                    className={cn(!scanFailed && 'flex-1')}
+                    onClick={() => {
+                      resetSeen();
+                      if (photo) void runScan(photo);
+                    }}
+                  >
+                    <Sparkles size={16} aria-hidden /> Baca ulang
+                  </Button>
+                  <Button
+                    size={scanFailed ? 'lg' : 'md'}
+                    variant="secondary"
+                    className={cn(!scanFailed && 'flex-1')}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    <Camera size={16} aria-hidden /> Ganti foto
+                  </Button>
+                  {scanFailed && (
+                    <Button size="lg" variant="secondary" onClick={() => goStep(2)}>
+                      Isi manual
+                    </Button>
                   )}
                 </div>
               )}
 
-              <label className="block">
-                <span className="label">Catatan</span>
-                <input
-                  className="field"
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="opsional"
-                />
-              </label>
-            </div>
+              {autofill && (
+                <>
+                  {locationBlock}
+                  {infoRows}
+                  {durationBlock}
+                  {itemList}
+                  {totals}
+                  <p ref={bottomRef} className="text-center text-xs text-muted-foreground">
+                    Tiap perubahan masuk log.
+                  </p>
+                </>
+              )}
+            </>
+          )}
 
-            <div className="sheet p-3.5">
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-[0.95rem] font-bold">Item & harga</h2>
-                <span className="num text-[0.72rem] text-soft">{items.length}</span>
+          {view === 2 && showForm && (
+            <>
+              <div>
+                <p className="mb-1.5 px-1 text-sm font-medium">Yang nalangin</p>
+                <Select value={payerId} onValueChange={changePayer}>
+                  <SelectTrigger className="h-12 border-border-strong text-base">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72 overflow-y-auto">
+                    {boot.users.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {user.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="mt-1 divide-y divide-line">
-                {items.map((item) => {
-                  const participantIds = participants.map((user) => user.id);
-                  const sharedSelected = (item.sharedUserIds ?? participantIds).filter((id) =>
-                    participantIds.includes(id),
-                  );
-                  return (
-                    <div
-                      key={item.key}
-                      ref={(node) => {
-                        if (node) itemRefs.current.set(item.key, node);
-                        else itemRefs.current.delete(item.key);
-                      }}
-                      className="py-2.5"
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          className="field flex-1 text-sm"
-                          value={item.name}
-                          onChange={(event) => patchItem(item.key, { name: event.target.value })}
-                          placeholder="Nama item"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setItems((rows) => rows.filter((row) => row.key !== item.key))}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center text-danger"
-                          aria-label="Hapus item"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <select
-                          className="field text-xs"
-                          value={item.category}
-                          onChange={(event) => {
-                            const category = event.target.value as ItemCategory;
-                            patchItem(item.key, {
-                              category,
-                              splitMode:
-                                category === 'table' || category === 'package'
-                                  ? 'table_minutes'
-                                  : item.splitMode === 'table_minutes'
-                                    ? 'equal'
-                                    : item.splitMode,
-                            });
-                          }}
-                        >
-                          {CATEGORIES.map((category) => (
-                            <option key={category} value={category}>
-                              {categoryLabel(category)}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          className="field num text-right text-sm"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          value={item.total || ''}
-                          onChange={(event) =>
-                            patchItem(item.key, { total: Number(event.target.value) || 0 })
-                          }
-                          placeholder="0"
-                        />
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        {(item.category === 'table' || item.category === 'package'
-                          ? MODES
-                          : MODES.filter((mode) => mode !== 'table_minutes')
-                        ).map((mode) => (
-                          <button
-                            key={mode}
-                            type="button"
-                            className="chip"
-                            data-active={item.splitMode === mode}
-                            onClick={() => changeItemMode(item.key, mode)}
-                          >
-                            {MODE_LABEL[mode]}
-                          </button>
-                        ))}
-                      </div>
-                      {!['tax', 'service', 'discount'].includes(item.category) && (
-                        <button
-                          type="button"
-                          className="chip mt-2"
-                          data-active={item.noTax}
-                          onClick={() => patchItem(item.key, { noTax: !item.noTax })}
-                        >
-                          Tanpa pajak & service
-                        </button>
-                      )}
-                      {item.splitMode === 'assigned' && (
-                        <select
-                          className="field mt-2 text-xs"
-                          value={item.assignedUserId ?? ''}
-                          onChange={(event) =>
-                            patchItem(item.key, { assignedUserId: event.target.value || null })
-                          }
-                        >
-                          <option value="">Ditanggung siapa?</option>
-                          {boot.users.map((user) => (
-                            <option key={user.id} value={user.id}>
-                              {user.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {item.splitMode === 'portions' && (
-                        <PortionPicker
-                          people={participants.map((user) => ({ id: user.id, name: user.name }))}
-                          value={item.portions}
-                          total={item.total}
-                          onChange={(next) => patchItem(item.key, { portions: next })}
-                          targets={items
-                            .filter(
-                              (other) =>
-                                other.key !== item.key &&
-                                !['tax', 'service', 'discount'].includes(other.category),
-                            )
-                            .map((other) => ({ key: other.key, label: other.name || 'tanpa nama' }))}
-                          selectedTargets={targetsFor(item)}
-                          onToggleTarget={(key) =>
-                            setPortionTargets((prev) => {
-                              const current = targetsFor(item);
-                              return {
-                                ...prev,
-                                [item.key]: current.includes(key)
-                                  ? current.filter((entry) => entry !== key)
-                                  : [...current, key],
-                              };
-                            })
-                          }
-                          onApplyTargets={() => {
-                            applyPortionsTo(item.key, targetsFor(item));
-                            setPortionTargets((prev) => ({ ...prev, [item.key]: [] }));
-                          }}
-                        />
-                      )}
-                      {item.splitMode === 'shared' && (
-                        <div className="mt-2 rounded-lg bg-paper px-2.5 py-2">
-                          <p className="text-[0.7rem] text-soft">
-                            {sharedSelected.length === 0
-                              ? 'Belum milih siapa-siapa — nanti dibagi rata semua.'
-                              : `Dibagi ke ${sharedSelected.length} dari ${participants.length} peserta`}
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {participants.map((user) => (
-                              <button
-                                key={user.id}
-                                type="button"
-                                className="chip"
-                                data-active={sharedSelected.includes(user.id)}
-                                onClick={() => toggleSharedUser(item.key, user.id)}
-                              >
-                                {user.name}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              {durationBlock}
 
-              <button
-                type="button"
-                className="btn btn-ghost mt-2 w-full py-2 text-xs"
-                onClick={() => setItems((rows) => [...rows, newItem()])}
-              >
-                <Plus size={14} /> Tambah item
-              </button>
-            </div>
-
-            <div className="sheet p-3.5">
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-[0.95rem] font-bold">Peserta</h2>
-                <span className="num text-[0.72rem] text-soft">
-                  {participants.length} orang
-                  {isBilliard && minuteSum > 0 ? ` · ${minutesLabel(minuteSum)}` : ''}
-                </span>
-              </div>
-
-              <div className="mt-1 divide-y divide-line">
+              <Group>
                 {boot.users.map((user) => {
                   const state = picked[user.id];
                   const on = Boolean(state?.on);
+                  const minutes = state?.minutes ?? 0;
                   return (
-                    <div key={user.id} className="py-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleUser(user.id)}
-                        className="flex w-full items-center gap-2.5 text-left"
-                      >
-                        <Avatar name={user.name} size={26} tone={on ? 'ink' : 'soft'} />
-                        <span className="flex-1 text-[0.85rem] font-semibold">
-                          {user.name}
+                    <div key={user.id}>
+                      <CheckRow label={user.name} checked={on} onToggle={() => toggleUser(user.id)}>
+                        <Avatar name={user.name} size={36} tone={on ? 'ink' : 'soft'} />
+                        <span className="min-w-0 flex-1">
+                          <span className={cn('block truncate text-base font-medium', !on && 'text-muted-foreground')}>
+                            {user.name}
+                          </span>
                           {user.id === payerId && (
-                            <span className="ml-1.5 text-[0.7rem] font-normal text-soft">
-                              nalangin
-                            </span>
+                            <span className="block text-[13px] leading-4 text-muted-foreground">nalangin</span>
                           )}
                         </span>
-                        <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-md border ${
-                            on ? 'border-ink bg-ink text-paper' : 'border-line text-transparent'
-                          }`}
-                        >
-                          <Check size={12} strokeWidth={3} />
-                        </span>
-                      </button>
+                      </CheckRow>
                       {on && isBilliard && (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-9">
-                          <span className="num shrink-0 whitespace-nowrap text-[0.75rem] font-semibold">
-                            {minutesLabel(state?.minutes ?? 0)}
-                          </span>
-                          <button
-                            type="button"
-                            className="chip"
-                            disabled={(state?.minutes ?? 0) <= 30}
-                            onClick={() => setMinutes(user.id, stepMinutes(state?.minutes ?? 0, -30, 30))}
+                        <div className="flex items-center justify-between gap-2 pb-3 pl-16 pr-4">
+                          {/* min ngikutin nilai kalau udah <= 30, biar tombol kurang mati kayak sebelumnya. */}
+                          <AdaptiveStepper
+                            value={minutes}
+                            min={Math.min(minutes, 30)}
+                            max={Math.max(24 * 60, minutes)}
+                            aria-label={`Jam main ${user.name}`}
                           >
-                            −30m
-                          </button>
-                          <button
-                            type="button"
-                            className="chip"
-                            onClick={() => setMinutes(user.id, stepMinutes(state?.minutes ?? 0, 30))}
-                          >
-                            +30m
-                          </button>
-                          <button
-                            type="button"
-                            className="chip"
-                            onClick={() => setMinutes(user.id, stepMinutes(state?.minutes ?? 0, 60))}
+                            <AdaptiveStepperDecrement
+                              aria-label={`Kurangi jam main ${user.name} 30 menit`}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                setMinutes(user.id, stepMinutes(minutes, -30, 30));
+                              }}
+                            />
+                            <AdaptiveStepperValue className="num px-1 text-sm">
+                              {(value) => minutesLabel(value)}
+                            </AdaptiveStepperValue>
+                            <AdaptiveStepperIncrement
+                              aria-label={`Tambah jam main ${user.name} 30 menit`}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                setMinutes(user.id, stepMinutes(minutes, 30));
+                              }}
+                            />
+                          </AdaptiveStepper>
+                          <Button
+                            variant="outline"
+                            aria-label={`Tambah jam main ${user.name} 1 jam`}
+                            onClick={() => setMinutes(user.id, stepMinutes(minutes, 60))}
                           >
                             +1j
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
                   );
                 })}
-              </div>
-
-              <div className="mt-2 flex gap-2 border-t border-line pt-2.5">
-                <input
-                  className="field text-xs"
-                  value={newMember}
-                  onChange={(event) => setNewMember(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      void addMember();
-                    }
-                  }}
-                  placeholder="Nama orang baru…"
-                />
-                <button
-                  type="button"
-                  className="btn btn-ghost shrink-0 px-3 py-2 text-xs"
-                  onClick={() => void addMember()}
-                  disabled={addingMember || !newMember.trim()}
-                >
-                  {addingMember ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                </button>
-              </div>
+                <div className="flex items-center gap-2 p-2">
+                  <Input
+                    className="min-w-0 flex-1"
+                    classNames={FIELD}
+                    value={newMember}
+                    onChange={setNewMember}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void addMember();
+                      }
+                    }}
+                    placeholder="Nama orang baru…"
+                    aria-label="Nama orang baru"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-11 w-11 shrink-0"
+                    aria-label="Tambah orang"
+                    onClick={() => void addMember()}
+                    disabled={addingMember || !newMember.trim()}
+                  >
+                    {addingMember ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden />
+                    ) : (
+                      <Plus size={16} aria-hidden />
+                    )}
+                  </Button>
+                </div>
+              </Group>
 
               {isBilliard && minuteSum === 0 && (
-                <p className="mt-2 rounded-lg bg-accent-soft px-2.5 py-1.5 text-[0.72rem] leading-snug">
+                <p className="rounded-2xl border border-info-bd bg-info-bg px-4 py-2.5 text-xs leading-4 text-info">
                   Jam main masih 0. Biaya meja dibagi rata dulu.
                 </p>
               )}
-            </div>
+            </>
+          )}
 
-            <div className="sheet p-3.5">
-              <div className="space-y-1 text-[0.8rem]">
-                <div className="flex items-center justify-between">
-                  <span className="text-soft">Subtotal</span>
-                  <span className="num">{rupiah(subtotal)}</span>
-                </div>
-                {tax > 0 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-soft">Pajak</span>
-                    <span className="num">{rupiah(tax)}</span>
-                  </div>
-                )}
-                {service > 0 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-soft">Service</span>
-                    <span className="num">{rupiah(service)}</span>
-                  </div>
-                )}
-                {discount > 0 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-soft">Diskon</span>
-                    <span className="num text-ok">− {rupiah(discount)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="mt-2 flex items-end justify-between border-t border-line pt-2.5">
-                <span className="text-[0.8rem] text-soft">Total</span>
-                <span className="num text-xl font-black">{rupiah(total)}</span>
-              </div>
-            </div>
+          {view === 3 && showForm && (
+            <>
+              {minutesSummary}
+              {itemList}
+            </>
+          )}
 
-            {error && <p className="text-xs text-danger">{error}</p>}
+          {view === 4 && showForm && (
+            <>
+              {infoRows}
+              {locationNote && <p className="px-1 text-xs leading-4 text-muted-foreground">{locationNote}</p>}
+              {minutesSummary}
+              {totals}
+              <p className="text-center text-xs text-muted-foreground">Tiap perubahan masuk log.</p>
+            </>
+          )}
+        </div>
 
-            <button
-              type="submit"
-              className="btn btn-primary w-full py-3"
-              disabled={saving || scanning || writing}
-            >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : null}
-              {saving ? 'Nyimpen…' : writing ? 'JARVIS lagi nulis…' : 'Simpan tagihan'}
-            </button>
-            <p
-              ref={bottomRef}
-              className="pb-2 text-center text-[0.68rem] text-soft"
-            >
-              Tiap perubahan masuk log.
-            </p>
-          </>
+        {showForm && !scanFailed && (
+          <div className="sticky bottom-0 z-10 space-y-2 bg-background px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-2">
+            {error && (
+              <p role="alert" className="px-1 text-sm leading-5 text-error">
+                {error}
+              </p>
+            )}
+            {view === 2 && (
+              <p className="text-center text-[13px] text-muted-foreground">
+                {participants.length} orang
+                {isBilliard && minuteSum > 0 ? ` · ${minutesLabel(minuteSum)}` : ''}
+              </p>
+            )}
+            {(view === 3 || view === 4) && totalBar}
+            {/* key beda: biar tombol "Lanjut" ga berubah jadi tombol submit di tengah klik. */}
+            {view === 4 ? (
+              <Button key="save" type="submit" size="lg" className="w-full" disabled={saving || scanning || writing}>
+                {saving ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+                {saving ? 'Nyimpen…' : writing ? 'JARVIS lagi nulis…' : 'Simpan tagihan'}
+              </Button>
+            ) : (
+              <Button
+                key="next"
+                size="lg"
+                className="w-full"
+                disabled={writing || (view === 1 && findingPlace)}
+                onClick={() => goStep((view + 1) as Step)}
+              >
+                {writing ? 'JARVIS lagi nulis…' : view === 3 ? 'Lanjut cek' : 'Lanjut'}
+              </Button>
+            )}
+          </div>
         )}
       </form>
 
-      {ask && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 px-3 pb-3 sm:items-center">
-          <div className="sheet max-h-[85vh] w-full max-w-md space-y-3.5 overflow-y-auto p-4">
+      <BottomSheet
+        open={Boolean(ask)}
+        // Sama kayak sebelumnya: harus dijawab, ga bisa ditutup.
+        onOpenChange={() => undefined}
+        snapPoints={['auto']}
+        title="Ada meja billiard di struk ini?"
+        description="Centang item yang buat meja billiard. Sisanya dianggap makanan atau minuman."
+        labels={SHEET_LABELS}
+      >
+        {ask && (
+          <div className="space-y-3">
             <div>
-              <h2 className="text-base font-bold leading-snug">Ada meja billiard di struk ini?</h2>
-              <p className="mt-1 text-[0.75rem] leading-snug text-soft">
-                Centang item yang buat meja billiard. Sisanya dianggap makanan atau minuman.
-              </p>
-            </div>
-
-            <div>
-              <p className="label">Item meja billiard</p>
-              <div className="flex flex-wrap gap-1.5">
+              <p className="mb-1.5 px-1 text-sm font-medium">Item meja billiard</p>
+              <Group>
                 {items.map((row) => (
-                  <button
+                  <CheckRow
                     key={row.key}
-                    type="button"
-                    className="chip"
-                    data-active={ask.blKeys.includes(row.key)}
-                    onClick={() => toggleAskKey('blKeys', row.key)}
+                    label={`Meja billiard: ${row.name || 'tanpa nama'}`}
+                    checked={ask.blKeys.includes(row.key)}
+                    onToggle={() => toggleAskKey('blKeys', row.key)}
                   >
-                    {row.name || 'tanpa nama'}
-                  </button>
+                    <span className="min-w-0 flex-1 truncate">{row.name || 'tanpa nama'}</span>
+                    <span className="num shrink-0 text-muted-foreground">{rupiah(row.total)}</span>
+                  </CheckRow>
                 ))}
-              </div>
-              <p className="mt-1 text-[0.7rem] leading-snug text-soft">
+              </Group>
+              <p className="mt-1.5 px-1 text-xs leading-4 text-muted-foreground">
                 {ask.blKeys.length === 0
                   ? 'Ga ada yang dicentang = tagihan nongkrong, jam main ga dipakai.'
                   : `${ask.blKeys.length} item dihitung pakai jam main peserta.`}
@@ -1626,46 +1688,299 @@ export default function NewBill() {
             {items.some(
               (row) =>
                 row.category === 'drink' ||
-                (row.category === 'package' &&
-                  !ask.blKeys.includes(row.key) &&
-                  looksLikeDrink(row.name)),
+                (row.category === 'package' && !ask.blKeys.includes(row.key) && looksLikeDrink(row.name)),
             ) && (
               <div>
-                <p className="label">Minuman patungan</p>
-                <div className="flex flex-wrap gap-1.5">
+                <p className="mb-1.5 px-1 text-sm font-medium">Minuman patungan</p>
+                <Group>
                   {items
                     .filter(
                       (row) =>
                         row.category === 'drink' ||
-                        (row.category === 'package' &&
-                          !ask.blKeys.includes(row.key) &&
-                          looksLikeDrink(row.name)),
+                        (row.category === 'package' && !ask.blKeys.includes(row.key) && looksLikeDrink(row.name)),
                     )
                     .map((row) => (
-                      <button
+                      <CheckRow
                         key={row.key}
-                        type="button"
-                        className="chip"
-                        data-active={ask.drinkKeys.includes(row.key)}
-                        onClick={() => toggleAskKey('drinkKeys', row.key)}
+                        label={`Minuman patungan: ${row.name || 'tanpa nama'}`}
+                        checked={ask.drinkKeys.includes(row.key)}
+                        onToggle={() => toggleAskKey('drinkKeys', row.key)}
                       >
-                        {row.name || 'tanpa nama'}
-                      </button>
+                        <span className="min-w-0 flex-1 truncate">{row.name || 'tanpa nama'}</span>
+                        <span className="num shrink-0 text-muted-foreground">{rupiah(row.total)}</span>
+                      </CheckRow>
                     ))}
-                </div>
-                <p className="mt-1 text-[0.7rem] leading-snug text-soft">
-                  Yang dicentang dibagi bareng peserta. Yang enggak, bisa di-set &ldquo;Solo&rdquo;
-                  per item.
+                </Group>
+                <p className="mt-1.5 px-1 text-xs leading-4 text-muted-foreground">
+                  Yang dicentang dibagi bareng peserta. Yang enggak, bisa di-set &ldquo;Solo&rdquo; per item.
                 </p>
               </div>
             )}
 
-            <button type="button" className="btn btn-primary w-full" onClick={applyAsk}>
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => {
+                applyAsk();
+                setUi({ step: 2, seen: true, sheet: null });
+                requestAnimationFrame(() => window.scrollTo(0, 0));
+              }}
+            >
               Lanjut cek tagihan
-            </button>
+            </Button>
           </div>
-        </div>
-      )}
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={Boolean(sheetItem)}
+        onOpenChange={closeSheet}
+        snapPoints={['auto']}
+        title={sheetItem?.name || 'Item baru'}
+        labels={SHEET_LABELS}
+      >
+        {sheetItem && (
+          <div className="space-y-3 pt-1">
+            <Input
+              label="Nama"
+              classNames={FIELD}
+              value={sheetItem.name}
+              onChange={(value) => patchItem(sheetItem.key, { name: value })}
+              placeholder="Nama item"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                label="Harga"
+                classNames={{
+                  field: 'border-border-strong',
+                  input: 'num [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none',
+                }}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={sheetItem.total ? String(sheetItem.total) : ''}
+                onChange={(value) => patchItem(sheetItem.key, { total: Number(value) || 0 })}
+                placeholder="0"
+              />
+              <div className="flex flex-col gap-1.5">
+                <span className="px-1 text-sm font-medium">Kategori</span>
+                <Select
+                  value={sheetItem.category}
+                  onValueChange={(value) => {
+                    const category = value as ItemCategory;
+                    patchItem(sheetItem.key, {
+                      category,
+                      splitMode:
+                        category === 'table' || category === 'package'
+                          ? 'table_minutes'
+                          : sheetItem.splitMode === 'table_minutes'
+                            ? 'equal'
+                            : sheetItem.splitMode,
+                    });
+                  }}
+                >
+                  <SelectTrigger className="h-11 border-border-strong text-base">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-64 overflow-y-auto">
+                    {CATEGORIES.map((category) => (
+                      <SelectItem key={category} value={category}>
+                        {categoryLabel(category)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1.5 px-1 text-sm font-medium">Cara bagi</p>
+              <Tabs<SplitMode> value={sheetItem.splitMode} onValueChange={(mode) => changeItemMode(sheetItem.key, mode)}>
+                <TabsList
+                  aria-label="Cara bagi"
+                  className={cn(
+                    'grid h-12 w-full gap-0 border border-border p-1',
+                    sheetItem.category === 'table' || sheetItem.category === 'package'
+                      ? 'grid-cols-5'
+                      : 'grid-cols-4',
+                  )}
+                >
+                  {(sheetItem.category === 'table' || sheetItem.category === 'package'
+                    ? MODES
+                    : MODES.filter((mode) => mode !== 'table_minutes')
+                  ).map((mode) => (
+                    <TabsTrigger key={mode} value={mode} className="h-[38px] w-full px-1 text-[13px]">
+                      {MODE_LABEL[mode]}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+
+            {sheetItem.splitMode === 'assigned' && (
+              <div>
+                <p className="mb-1.5 px-1 text-xs text-muted-foreground">Ditanggung siapa?</p>
+                <div className="flex flex-wrap gap-2">
+                  {boot.users.map((user) => (
+                    <Chip
+                      key={user.id}
+                      on={sheetItem.assignedUserId === user.id}
+                      onClick={() =>
+                        patchItem(sheetItem.key, {
+                          assignedUserId: sheetItem.assignedUserId === user.id ? null : user.id,
+                        })
+                      }
+                    >
+                      {user.name}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {sheetItem.splitMode === 'portions' && (
+              <PortionPicker
+                people={participants.map((user) => ({ id: user.id, name: user.name }))}
+                value={sheetItem.portions}
+                total={sheetItem.total}
+                onChange={(next) => patchItem(sheetItem.key, { portions: next })}
+                targets={items
+                  .filter(
+                    (other) =>
+                      other.key !== sheetItem.key && !['tax', 'service', 'discount'].includes(other.category),
+                  )
+                  .map((other) => ({ key: other.key, label: other.name || 'tanpa nama' }))}
+                selectedTargets={targetsFor(sheetItem)}
+                onToggleTarget={(key) =>
+                  setPortionTargets((prev) => {
+                    const current = targetsFor(sheetItem);
+                    return {
+                      ...prev,
+                      [sheetItem.key]: current.includes(key)
+                        ? current.filter((entry) => entry !== key)
+                        : [...current, key],
+                    };
+                  })
+                }
+                onApplyTargets={() => {
+                  applyPortionsTo(sheetItem.key, targetsFor(sheetItem));
+                  setPortionTargets((prev) => ({ ...prev, [sheetItem.key]: [] }));
+                }}
+              />
+            )}
+
+            {sheetItem.splitMode === 'shared' &&
+              (() => {
+                const selected = (sheetItem.sharedUserIds ?? participantIds).filter((id) =>
+                  participantIds.includes(id),
+                );
+                return (
+                  <div>
+                    <Group>
+                      {participants.map((user) => (
+                        <CheckRow
+                          key={user.id}
+                          label={user.name}
+                          checked={selected.includes(user.id)}
+                          onToggle={() => toggleSharedUser(sheetItem.key, user.id)}
+                        >
+                          <Avatar name={user.name} size={28} />
+                          <span className="min-w-0 flex-1 truncate">{user.name}</span>
+                        </CheckRow>
+                      ))}
+                    </Group>
+                    <p className="mt-1.5 px-1 text-xs leading-4 text-muted-foreground">
+                      {selected.length === 0
+                        ? 'Belum milih siapa-siapa — nanti dibagi rata semua.'
+                        : `Dibagi ke ${selected.length} dari ${participants.length} peserta`}
+                    </p>
+                  </div>
+                );
+              })()}
+
+            {!['tax', 'service', 'discount'].includes(sheetItem.category) && (
+              <div className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border px-4">
+                <span>Tanpa pajak & service</span>
+                <Switch
+                  checked={sheetItem.noTax}
+                  onCheckedChange={(noTax) => patchItem(sheetItem.key, { noTax })}
+                  ariaLabel="Tanpa pajak & service"
+                />
+              </div>
+            )}
+
+            <Button
+              variant="secondary"
+              size="lg"
+              className="w-full text-danger"
+              onClick={() => {
+                setItems((rows) => rows.filter((row) => row.key !== sheetItem.key));
+                closeSheet();
+              }}
+            >
+              <Trash2 size={16} aria-hidden /> Hapus item
+            </Button>
+            <Button size="lg" className="w-full" onClick={closeSheet}>
+              Selesai
+            </Button>
+          </div>
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={sheet?.kind === 'info'}
+        onOpenChange={closeSheet}
+        snapPoints={['auto']}
+        title="Edit tagihan"
+        labels={SHEET_LABELS}
+      >
+        {sheet?.kind === 'info' && (
+          <div className="space-y-3 pt-1">
+            <Input
+              ref={titleRef}
+              label="Judul"
+              classNames={FIELD}
+              autoFocus={sheet.focus === 'title'}
+              value={title}
+              onChange={setTitle}
+              placeholder={isBilliard ? 'Billiard Sabtu' : 'Nongkrong malam'}
+            />
+            <Input
+              label="Tempat"
+              classNames={FIELD}
+              autoFocus={sheet.focus === 'venue'}
+              value={venue}
+              onChange={setVenue}
+              placeholder="Penam Billiard"
+            />
+            <label className="block">
+              <span className="mb-1.5 block px-1 text-sm font-medium">Tanggal</span>
+              <DateField value={billDate} onChange={setBillDate} />
+            </label>
+            <Input
+              label="Catatan"
+              classNames={FIELD}
+              autoFocus={sheet.focus === 'notes'}
+              value={notes}
+              onChange={setNotes}
+              placeholder="opsional"
+            />
+            <Button size="lg" className="w-full" onClick={closeSheet}>
+              Selesai
+            </Button>
+          </div>
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={sheet?.kind === 'location'}
+        onOpenChange={closeSheet}
+        snapPoints={['auto']}
+        title="Lokasi"
+        labels={SHEET_LABELS}
+      >
+        {sheet?.kind === 'location' && <div className="pt-1">{locationBlock}</div>}
+      </BottomSheet>
     </div>
   );
 }
