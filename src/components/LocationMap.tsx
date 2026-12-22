@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ExternalLink, MapPin } from 'lucide-react';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
+import { ButtonLink } from '@/components/motion/button';
 
 // Basemap gratis tanpa API key (CARTO Positron, data OpenStreetMap).
 // Pendekatan sama dengan mapcn (mapcn.dev) di 21st.dev: MapLibre + CARTO.
@@ -176,28 +177,30 @@ export default function LocationMap({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border border-line bg-[#eef0ea] ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-border ${className}`}
       data-map-state={failed ? 'failed' : arrived ? 'arrived' : ready ? 'flying' : 'loading'}
     >
-      <div ref={containerRef} className="h-44 w-full" aria-label={`Peta lokasi ${label ?? ''}`} role="img" />
+      <div className="relative bg-[#eef0ea]">
+        <div ref={containerRef} className="h-32 w-full" aria-label={`Peta lokasi ${label ?? ''}`} role="img" />
 
-      {!ready && !failed && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="penam-map-shimmer absolute inset-0" />
-          <MapPin size={20} className="relative animate-bounce text-soft" />
-        </div>
-      )}
-      {failed && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center text-[0.72rem] text-soft">
-          <MapPin size={18} />
-          Peta ga bisa dimuat.
-          <span className="num">
-            {lat.toFixed(5)}, {lng.toFixed(5)}
-          </span>
-        </div>
-      )}
+        {!ready && !failed && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="penam-map-shimmer absolute inset-0" />
+            <MapPin size={20} className="relative animate-bounce text-[#636363]" />
+          </div>
+        )}
+        {failed && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-card text-center text-xs text-muted-foreground">
+            <MapPin size={18} />
+            Peta ga bisa dimuat.
+            <span className="num">
+              {lat.toFixed(5)}, {lng.toFixed(5)}
+            </span>
+          </div>
+        )}
+      </div>
 
-      <AnimatePresence>
+        <AnimatePresence>
         {(ready || failed) && (
           <motion.div
             key={`${lat},${lng}`}
@@ -210,21 +213,22 @@ export default function LocationMap({
               stiffness: 260,
               damping: 24,
             }}
-            className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-lg border border-line bg-card/95 px-2.5 py-1.5 shadow-sm backdrop-blur"
+            className="flex min-h-16 items-center gap-3 border-t border-border px-4 py-2.5"
           >
-            <MapPin size={14} className="shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[0.78rem] font-semibold leading-tight">{label || 'Lokasi tagihan'}</p>
-              {caption && <p className="truncate text-[0.65rem] leading-tight text-soft">{caption}</p>}
+              <p className="truncate text-base font-medium leading-[22px]">{label || 'Lokasi tagihan'}</p>
+              {caption && <p className="truncate text-[13px] leading-5 text-muted-foreground">{caption}</p>}
             </div>
-            <a
+            <ButtonLink
               href={mapsUrl}
               target="_blank"
               rel="noreferrer"
-              className="chip shrink-0 gap-1 text-[0.68rem]"
+              variant="secondary"
+              size="sm"
+              className="h-10 shrink-0 px-3.5"
             >
-              Maps <ExternalLink size={11} />
-            </a>
+              Buka di Maps <ExternalLink size={12} />
+            </ButtonLink>
           </motion.div>
         )}
       </AnimatePresence>
