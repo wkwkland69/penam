@@ -42,7 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/motion/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/motion/tabs';
 import { GlassSlideToConfirm } from '@/components/liquid-glass/glass-slide-to-confirm';
-import { SWEEP, pullPage, sweepFrom, sweepPage, type SweepFrom } from '@/components/liquid-glass/glass-sweep';
+import { pullPage, sweepFrom, sweepPage, type SweepFrom } from '@/components/liquid-glass/glass-sweep';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { toast } from '@/lib/toast';
@@ -400,10 +400,11 @@ function ItemEditor({
 }
 
 // Belokan halaman pas lunas: cincin warna keluar dari ujung geseran, nilainya sama kayak
-// LANDING_TURN di demo Liquid Glass (bilalgursen/liquid-glass, src/site/landing-turn.ts).
+// LANDING_TURN di demo Liquid Glass (bilalgursen/liquid-glass, src/site/landing-turn.ts),
+// cuma jeda sebelum gelombangnya dipendekin (bawaan: condong 1500 ms, beat 380, snap 700).
 const PAY_TURN = {
   from: 'center' as SweepFrom,
-  tune: { edge: 30, tones: 0.15, linger: 0.3, sink: 1, beat: 380 },
+  tune: { edge: 30, tones: 0.15, linger: 0.3, sink: 1, gather: 400, beat: 0, snap: 300 },
 };
 
 /** Halaman ikut condong ke geseran selama ditarik (`pullPage`), sebelum gelombangnya lewat. */
@@ -998,15 +999,13 @@ export default function BillDetail() {
                         if (!ok) throw new Error('gagal');
                       });
                       const slider = document.querySelector('[data-pay-slide] [role="slider"]');
-                      // Halaman dikasih waktu buat condong dulu, secepat apa pun servernya jawab.
-                      const work = Promise.all([paid, new Promise((leaned) => window.setTimeout(leaned, SWEEP.gather))]);
-                      work.catch(() => undefined);
-                      // `under: null`: gelombangnya ikut nyapu geseran, bukan bolongin dia.
-                      const turned =
-                        slider &&
-                        sweepPage({ ...sweepFrom(slider, PAY_TURN.from), under: null, tune: PAY_TURN.tune, work, change: () => undefined });
-                      // Tanpa sweep (reduced motion, tanpa WebGL2/view transition): ga usah nunggu jeda condongnya.
-                      await (turned ? work : paid);
+                      // sweepPage sendiri yang nunggu jeda condongnya (`gather`); `under: null`:
+                      // gelombangnya ikut nyapu geseran, bukan bolongin dia. Tanpa WebGL2/view
+                      // transition atau dengan reduced motion, ga ada yang main.
+                      if (slider) {
+                        sweepPage({ ...sweepFrom(slider, PAY_TURN.from), under: null, tune: PAY_TURN.tune, work: paid, change: () => undefined });
+                      }
+                      await paid;
                     } finally {
                       setSliding(false);
                     }
