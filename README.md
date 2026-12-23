@@ -149,6 +149,10 @@ Beberapa pegangan biar konsisten:
 
 Nemu bug atau punya ide? Buka **Issue** aja, ceritain sesantai mungkin.
 
+## Terima kasih
+
+- **Alex ([@shalexandeer](https://github.com/shalexandeer))**: redesign di [PR #1](https://github.com/wkwkland69/penam/pull/1) jadi inspirasi slider "geser kalau udah transfer" yang proses dan getarnya kerasa, tab Item / Log perubahan, sama mode malam. Makasih banyak, Lex! 🙌
+
 ---
 
 <div align="center">
