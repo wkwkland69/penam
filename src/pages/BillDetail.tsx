@@ -6,15 +6,19 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronRight,
   Clock,
+  History,
   Info,
+  ListOrdered,
   Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
+  ReceiptText,
   Search,
   Share,
   Share2,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import type {
@@ -714,15 +718,18 @@ export default function BillDetail() {
         )}
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList aria-label="Bagian tagihan" className="grid h-12 w-full grid-cols-4 gap-0 border border-border p-1">
-            {[
-              ['summary', owes ? 'Struk' : 'Ringkasan'],
-              ['people', 'Peserta'],
-              ['items', 'Item'],
-              ['log', 'Riwayat'],
-            ].map(([value, label]) => (
-              <TabsTrigger key={value} value={value} className="h-[38px] w-full px-1">
-                {label}
+          <TabsList aria-label="Bagian tagihan" className="grid h-14 w-full grid-cols-4 gap-0 border border-border p-1">
+            {(
+              [
+                ['summary', owes ? 'Struk' : 'Ringkasan', ReceiptText],
+                ['people', 'Peserta', Users],
+                ['items', 'Item', ListOrdered],
+                ['log', 'Riwayat', History],
+              ] as const
+            ).map(([value, label, Icon]) => (
+              // Cuma ikon; namanya tetap kebaca screen reader dan muncul pas ditahan (title).
+              <TabsTrigger key={value} value={value} aria-label={label} title={label} className="h-[46px] w-full px-1">
+                <Icon size={22} strokeWidth={1.8} aria-hidden />
               </TabsTrigger>
             ))}
           </TabsList>
@@ -937,7 +944,7 @@ export default function BillDetail() {
           </TabsContent>
 
           <TabsContent value="log" className="flex flex-col gap-2">
-            <ActivityList entries={bill.activity} />
+            <ActivityList entries={bill.activity} billId={bill.id} />
             <p className="px-4 text-xs text-muted-foreground">
               dibikin {relativeLabel(bill.createdAt)} · tiap perubahan masuk log
             </p>

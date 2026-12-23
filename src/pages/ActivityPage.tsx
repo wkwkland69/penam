@@ -108,7 +108,7 @@ export default function ActivityPage() {
                 <h2 className="mb-1 px-4 font-sans text-[13px] font-normal leading-[18px] text-muted-foreground">
                   {date === todayIso() ? 'Hari ini' : dayLabel(`${date}T00:00:00`)}
                 </h2>
-                <ActivityList entries={list} variant="timeline" />
+                <ActivityList entries={list} />
               </section>
             ))}
           </div>

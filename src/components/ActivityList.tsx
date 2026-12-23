@@ -41,47 +41,21 @@ function Sentence({ entry }: { entry: ActivityEntry }) {
 }
 
 /**
- * Daftar jejak perubahan.
- * `card` (bawaan): daftar ringkas dalam kartu bergaris, buat ditempel di halaman lain (detail tagihan).
- * `timeline`: halaman Log, ikon berwarna per aksi dan baris yang bisa dibuka ke tagihannya.
+ * Jejak perubahan sebagai linimasa: ikon berwarna per aksi, baris yang bisa dibuka ke tagihannya.
+ * Dipakai di Log dan di tab Riwayat detail tagihan. `billId`: tagihan yang lagi dibuka, jadi
+ * barisnya ga nge-link ke dirinya sendiri dan judulnya ga diulang.
  */
-export default function ActivityList({
-  entries,
-  variant = 'card',
-}: {
-  entries: ActivityEntry[];
-  variant?: 'card' | 'timeline';
-}) {
+export default function ActivityList({ entries, billId }: { entries: ActivityEntry[]; billId?: string }) {
+  const { boot } = useApp();
   if (entries.length === 0) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Belum ada jejak perubahan.</p>;
   }
-  if (variant === 'timeline') return <Timeline entries={entries} />;
-  return (
-    <ul className="overflow-hidden rounded-2xl border border-border px-4">
-      {entries.map((entry) => (
-        <li
-          key={entry.id}
-          className="flex items-center justify-between gap-3 border-t border-border py-3 first:border-t-0"
-        >
-          <p className="min-w-0 break-words text-[15px] leading-[22px]">
-            <Sentence entry={entry} />
-          </p>
-          <span className="shrink-0 text-xs leading-4 text-muted-foreground">
-            {relativeLabel(entry.createdAt)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Timeline({ entries }: { entries: ActivityEntry[] }) {
-  const { boot } = useApp();
   return (
     <ul>
       {entries.map((entry, index) => {
         // Tagihan yang udah dihapus ga ada di daftar, jadi barisnya ga bisa dibuka.
-        const bill = entry.billId ? boot.bills.find((item) => item.id === entry.billId) : undefined;
+        const bill =
+          entry.billId && entry.billId !== billId ? boot.bills.find((item) => item.id === entry.billId) : undefined;
         // Judul dan nominal cuma ditambahin kalau kalimatnya belum nyebut, biar ga dobel.
         const meta = [
           bill && !entry.summary.includes(bill.title) ? bill.title : null,
