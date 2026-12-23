@@ -411,6 +411,9 @@ const PAY_TURN = {
   tune: { edge: 30, tones: 0.15, linger: 0.3, sink: 1, gather: 400, beat: 0, snap: 300 },
 };
 
+/** Urutan tab di detail tagihan, buat lebar kolom tab yang aktif. */
+const DETAIL_TABS = ['summary', 'people', 'items', 'log'];
+
 /** Halaman ikut condong ke geseran selama ditarik (`pullPage`), sebelum gelombangnya lewat. */
 function PullsPage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -718,7 +721,12 @@ export default function BillDetail() {
         )}
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList aria-label="Bagian tagihan" className="grid h-14 w-full grid-cols-4 gap-0 border border-border p-1">
+          {/* Tab aktif: ikon + nama, kolomnya melebar biar namanya muat. Lainnya cuma ikon. */}
+          <TabsList
+            aria-label="Bagian tagihan"
+            className="grid h-14 w-full gap-0 border border-border p-1 transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none"
+            style={{ gridTemplateColumns: DETAIL_TABS.map((key) => (key === tab ? '1.7fr' : '1fr')).join(' ') }}
+          >
             {(
               [
                 ['summary', owes ? 'Struk' : 'Ringkasan', ReceiptText],
@@ -727,9 +735,14 @@ export default function BillDetail() {
                 ['log', 'Riwayat', History],
               ] as const
             ).map(([value, label, Icon]) => (
-              // Cuma ikon; namanya tetap kebaca screen reader dan muncul pas ditahan (title).
-              <TabsTrigger key={value} value={value} aria-label={label} title={label} className="h-[46px] w-full px-1">
-                <Icon size={22} strokeWidth={1.8} aria-hidden />
+              <TabsTrigger
+                key={value}
+                value={value}
+                aria-label={label}
+                icon={<Icon size={22} strokeWidth={1.8} aria-hidden />}
+                className="h-[46px] w-full gap-1.5 px-2"
+              >
+                {tab === value && <span className="truncate text-[13px]">{label}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
