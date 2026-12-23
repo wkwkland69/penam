@@ -20,7 +20,7 @@ Branch: `redesign/beui`. Acuan desain: prototype interaktif di canvas "P6 redesi
 | Alias `@/` → `src/` | `tsconfig.json`, `vite.config.ts` |
 | Dependency | `clsx`, `tailwind-merge`, `@floating-ui/dom`, tiga `@fontsource-variable/*` |
 | Komponen beUI | Disalin apa adanya ke `src/components/motion/**` dan `src/lib/**` (75 file). Jangan diedit; kalau perlu beda, bungkus |
-| Liquid Glass | `src/components/liquid-glass/**` (4 file), disalin apa adanya |
+| Liquid Glass | `src/components/liquid-glass/**` (8 file), disalin apa adanya. `glass-sweep`, `glass-gather`, `glass-wave-model`, `glass-wave-renderer` dari commit `eb79ea7` buat efek layar pas lunas |
 | Token | `src/index.css`: token beUI + warna prototype + warna status. Nama token lama (`paper`, `ink`, `soft`, `line`, `ok`) dipetakan ke yang baru sampai semua halaman pindah |
 | Mode gelap | Skrip kecil di `index.html` |
 
@@ -45,6 +45,7 @@ Cara pasangnya salin manual dari repo beUI (README-nya ngebolehin), bukan `shadc
 | Salin, bagikan | `CopyButton`, `ShareButton` | `.../copy-button`, `.../share-button` |
 | Nav bawah + tombol Catat | `Dock` + `BloomMenu` | `.../dock`, `.../bloom-menu` |
 | Geser bayar | `GlassSlideToConfirm` | `@/components/liquid-glass/glass-slide-to-confirm` |
+| Efek layar pas lunas | `pullPage` + `sweepPage` (halaman condong pas ditarik, gelombang warna pas lunas) | `@/components/liquid-glass/glass-sweep` |
 
 Yang dibikin sendiri karena ga ada di library: cahaya hero di kartu Beranda (`HeroLight`, shader WebGL dari prototype), tumpukan kartu tagihan, struk + cap LUNAS, avatar (beUI cuma punya grup), kolom tanggal, peta lokasi.
 
