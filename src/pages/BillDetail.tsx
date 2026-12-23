@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Check, ChevronDown, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, History, ListChecks, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import type {
   BillDetail as BillDetailType,
   BillItemDetail,
@@ -21,7 +21,9 @@ import PayoutCard from '../components/PayoutCard';
 import StatusStamp from '../components/StatusStamp';
 import ActivityList from '../components/ActivityList';
 import LocationMap from '../components/LocationMap';
+import SegmentTabs from '../components/SegmentTabs';
 import { ApiError, api } from '../lib/api';
+import { haptic } from '../lib/haptics';
 import {
   categoryLabel,
   dateLabel,
@@ -299,6 +301,15 @@ export default function BillDetail() {
   const [personName, setPersonName] = useState('');
   const [editMinutesId, setEditMinutesId] = useState<string | null>(null);
   const [editMinutesValue, setEditMinutesValue] = useState(0);
+  const [tab, setTab] = useState<'items' | 'log'>('items');
+  const [paneDir, setPaneDir] = useState<1 | -1>(1);
+  const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
+
+  function changeTab(next: 'items' | 'log') {
+    if (next === tab) return;
+    setPaneDir(next === 'log' ? 1 : -1);
+    setTab(next);
+  }
 
   useEffect(() => {
     if (!id) return;
@@ -417,12 +428,12 @@ export default function BillDetail() {
         me={me ?? null}
         payout={payerPayout}
         busy={busy}
-        onTogglePaid={() => {
-          if (!me) return;
-          const paying = !me.paidAt;
-          void run(() => api.markPaid(bill.id, me.id, paying)).then((ok) => {
-            if (ok && paying) celebrate();
-          });
+        onSetPaid={async (paid) => {
+          if (!me) return false;
+          const ok = await run(() => api.markPaid(bill.id, me.id, paid));
+          // Konfeti nunggu animasi proses di slider kelar.
+          if (ok && paid) window.setTimeout(() => celebrate(), 1300);
+          return ok;
         }}
       />
 
@@ -744,12 +755,53 @@ export default function BillDetail() {
         </p>
       </section>
 
-      <section className="sheet mx-4 mt-2 px-4 py-3.5">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-[0.95rem] font-bold">Item</h2>
-          <span className="num text-[0.72rem] text-soft">{bill.items.length}</span>
-        </div>
-        <div className="mt-1 divide-y divide-line">
+      <div className="mx-4 mt-4 mb-2">
+        <SegmentTabs
+          items={[
+            {
+              key: 'items',
+              label: 'Item',
+              icon: <ListChecks size={18} strokeWidth={2.2} />,
+              badge: bill.items.length,
+            },
+            { key: 'log', label: 'Log perubahan', icon: <History size={18} strokeWidth={2.2} /> },
+          ]}
+          value={tab}
+          onChange={changeTab}
+        />
+      </div>
+
+      {/* Geser kiri/kanan di isi tab juga pindah tab. */}
+      <div
+        className="overflow-x-clip"
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          if (touch) setSwipeStart({ x: touch.clientX, y: touch.clientY });
+        }}
+        onTouchEnd={(event) => {
+          const touch = event.changedTouches[0];
+          const start = swipeStart;
+          setSwipeStart(null);
+          if (!touch || !start) return;
+          const target = event.target as HTMLElement;
+          if (target.closest('input, select, textarea, [data-no-swipe]')) return;
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+          const next = dx < 0 ? 'log' : 'items';
+          if (next !== tab) {
+            haptic('tick');
+            changeTab(next);
+          }
+        }}
+      >
+        {tab === 'items' ? (
+          <section
+            key="items"
+            role="tabpanel"
+            className={`sheet mx-4 px-4 py-3.5 ${paneDir > 0 ? 'pane-in-right' : 'pane-in-left'}`}
+          >
+        <div className="divide-y divide-line">
           {bill.items.map((item) => (
             <ItemEditor
               key={item.id}
@@ -837,6 +889,16 @@ export default function BillDetail() {
           </div>
         </div>
       </section>
+        ) : (
+          <section
+            key="log"
+            role="tabpanel"
+            className={`sheet mx-4 px-4 py-3.5 ${paneDir > 0 ? 'pane-in-right' : 'pane-in-left'}`}
+          >
+            <ActivityList entries={bill.activity} />
+          </section>
+        )}
+      </div>
 
       <details className="sheet mx-4 mt-2 px-4 py-3.5">
         <summary className="flex cursor-pointer items-center justify-between text-[0.95rem] font-bold">
@@ -944,16 +1006,6 @@ export default function BillDetail() {
           >
             <Trash2 size={14} /> Hapus tagihan
           </button>
-        </div>
-      </details>
-
-      <details className="sheet mx-4 mt-2 px-4 py-3.5">
-        <summary className="flex cursor-pointer items-center justify-between text-[0.95rem] font-bold">
-          Log perubahan
-          <ChevronDown size={16} className="text-soft" />
-        </summary>
-        <div className="mt-3">
-          <ActivityList entries={bill.activity} />
         </div>
       </details>
 

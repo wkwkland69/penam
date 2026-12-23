@@ -1,8 +1,10 @@
-import { Check, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { Loader2, RotateCcw } from 'lucide-react';
 import type { BillDetail, ParticipantDetail, PayoutAccount } from '../../shared/types';
 import type { ShareLine } from '../../shared/split';
 import { minutesLabel, rupiah } from '../lib/format';
 import PayoutCard from './PayoutCard';
+import SlideToConfirm from './SlideToConfirm';
 
 function explain(line: ShareLine): string {
   if (line.people <= 1) return 'lo sendiri';
@@ -29,14 +31,17 @@ export default function MyShareCard({
   me,
   payout,
   busy,
-  onTogglePaid,
+  onSetPaid,
 }: {
   bill: BillDetail;
   me: ParticipantDetail | null;
   payout: PayoutAccount | null;
   busy: boolean;
-  onTogglePaid: () => void;
+  /** Balikin true kalau server nerima. */
+  onSetPaid: (paid: boolean) => Promise<boolean>;
 }) {
+  // Slider tetep kepasang sampe animasi centangnya kelar, walau data udah "lunas".
+  const [finishing, setFinishing] = useState(false);
   if (!me) {
     return <p className="mx-4 mb-2 text-xs text-soft">Lo ga ikut di tagihan ini.</p>;
   }
@@ -89,23 +94,38 @@ export default function MyShareCard({
 
       {!me.isPayer && (
         <>
-          {!me.paidAt && (
+          {(!me.paidAt || finishing) && (
             <>
               <p className="mt-3 text-[0.72rem] text-soft">
                 Transfer ke <b className="text-ink">{bill.payer.name}</b>
               </p>
               <PayoutCard payerName={bill.payer.name} payout={payout} isMe={false} />
+              <div className="mt-3">
+                <SlideToConfirm
+                  label="Geser kalau udah transfer"
+                  disabled={busy && !finishing}
+                  onConfirm={async () => {
+                    setFinishing(true);
+                    const ok = await onSetPaid(true);
+                    if (!ok) setFinishing(false);
+                    return ok;
+                  }}
+                  onFinish={() => setFinishing(false)}
+                />
+              </div>
             </>
           )}
-          <button
-            type="button"
-            className={`btn mt-3 w-full ${me.paidAt ? 'btn-ghost bg-card' : 'btn-accent'}`}
-            disabled={busy}
-            onClick={onTogglePaid}
-          >
-            {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-            {me.paidAt ? 'Batalin tanda lunas' : 'Udah gue bayar'}
-          </button>
+          {me.paidAt && !finishing && (
+            <button
+              type="button"
+              className="btn btn-ghost mt-3 w-full bg-card text-[0.8rem]"
+              disabled={busy}
+              onClick={() => void onSetPaid(false)}
+            >
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+              Batalin tanda lunas
+            </button>
+          )}
         </>
       )}
     </section>

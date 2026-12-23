@@ -7,6 +7,22 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>P6 — Split Bill</title>
+    <script>
+      // Mode malam sebelum render biar ga kedip. Logika sama dengan src/lib/theme.ts:
+      // "auto" = gelap jam 18.00–06.00 WIB (UTC+7), apa pun zona waktu HP.
+      (function () {
+        try {
+          var pref = localStorage.getItem('p6_theme');
+          var h = (new Date().getUTCHours() + 7) % 24;
+          var dark = pref === 'dark' || (pref !== 'light' && (h >= 18 || h < 6));
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#12110e');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Loader2, LogOut, Pencil } from 'lucide-react';
+import { Check, Loader2, LogOut, Moon, Pencil, Sun, SunMoon } from 'lucide-react';
 import { useApp } from '../App';
 import PageHeader from '../components/PageHeader';
 import Avatar from '../components/Avatar';
@@ -8,6 +8,8 @@ import { ApiError, api } from '../lib/api';
 import { rupiah } from '../lib/format';
 import { lastSeenLabel } from '../../shared/lastSeen';
 import { useFestive } from '../festive/season';
+import SegmentTabs from '../components/SegmentTabs';
+import { useTheme, type ThemePref } from '../lib/theme';
 
 export default function Profile() {
   const { boot, refresh, logout } = useApp();
@@ -16,6 +18,7 @@ export default function Profile() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const festive = useFestive();
+  const theme = useTheme();
 
   const myBills = boot.bills.filter((bill) => bill.myStatus !== 'none');
 
@@ -124,6 +127,28 @@ export default function Profile() {
         <p className="mt-1 text-[0.8rem] leading-relaxed text-soft">
           Satu password buat semua. Kalau ada temen baru, kasih tau langsung, jangan disebar ke luar circle.
         </p>
+      </section>
+
+      <section className="sheet mx-4 mt-2 px-4 py-3.5">
+        <h2 className="text-[0.95rem] font-bold">Tampilan</h2>
+        <p className="mt-0.5 text-[0.75rem] text-soft">
+          {theme.pref === 'auto'
+            ? `Otomatis: gelap jam 18.00–06.00 WIB. Sekarang ${theme.dark ? 'mode malam' : 'mode terang'}.`
+            : theme.pref === 'dark'
+              ? 'Selalu gelap.'
+              : 'Selalu terang.'}
+        </p>
+        <SegmentTabs<ThemePref>
+          className="mt-2.5"
+          compact
+          items={[
+            { key: 'auto', label: 'Otomatis', icon: <SunMoon size={15} /> },
+            { key: 'light', label: 'Terang', icon: <Sun size={15} /> },
+            { key: 'dark', label: 'Gelap', icon: <Moon size={15} /> },
+          ]}
+          value={theme.pref}
+          onChange={theme.setPref}
+        />
       </section>
 
       {festive.season && (
