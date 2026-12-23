@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { lastSeenLabel } from '../shared/lastSeen.ts';
 import { openDb } from './db.ts';
-import { ensureUser, getUser, LAST_SEEN_THROTTLE_MS, touchLastSeen } from './repo.ts';
+import {
+  backfillLastSeenFromAudit,
+  ensureUser,
+  getUser,
+  LAST_SEEN_THROTTLE_MS,
+  touchLastSeen,
+} from './repo.ts';
 
 const NOW = Date.parse('2026-12-23T12:00:00.000Z');
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
@@ -59,4 +65,25 @@ test('migrasi nambah kolom last_seen_at ke DB lama tanpa ngilangin data', () => 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('backfill last_seen_at dari audit log: cuma isi yang kosong/lebih lama', () => {
+  const db = openDb(':memory:');
+  const a = ensureUser(db, 'A').user;
+  const b = ensureUser(db, 'B').user;
+  const c = ensureUser(db, 'C').user;
+  const audit = db.prepare(
+    `INSERT INTO audit_log (id, actor_id, entity_type, entity_id, action, summary, created_at)
+     VALUES (?, ?, 'bill', 'x', 'create', 's', ?)`,
+  );
+  audit.run('1', a.id, '2026-12-01T00:00:00.000Z');
+  audit.run('2', a.id, '2026-12-10T00:00:00.000Z');
+  audit.run('3', b.id, '2026-12-05T00:00:00.000Z');
+  // B udah punya last seen yang lebih baru: ga boleh ketimpa
+  db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run('2026-12-20T00:00:00.000Z', b.id);
+  assert.equal(backfillLastSeenFromAudit(db), 1);
+  assert.equal(getUser(db, a.id)?.lastSeenAt, '2026-12-10T00:00:00.000Z');
+  assert.equal(getUser(db, b.id)?.lastSeenAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(getUser(db, c.id)?.lastSeenAt, null);
+  assert.equal(backfillLastSeenFromAudit(db), 0, 'idempoten');
 });

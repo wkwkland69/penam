@@ -150,6 +150,26 @@ export function touchLastSeen(db: DatabaseSync, userId: string, now = new Date()
   return iso;
 }
 
+/**
+ * Isi mundur last_seen_at dari aktivitas terakhir tiap member di audit log.
+ * Cuma nimpa kalau kosong atau lebih lama; member tanpa aktivitas tetap null.
+ * Aman dijalanin berkali-kali. Balikin jumlah user yang berubah.
+ */
+export function backfillLastSeenFromAudit(db: DatabaseSync): number {
+  const result = db
+    .prepare(
+      `UPDATE users SET last_seen_at = (
+         SELECT MAX(a.created_at) FROM audit_log a WHERE a.actor_id = users.id
+       )
+       WHERE EXISTS (SELECT 1 FROM audit_log a WHERE a.actor_id = users.id)
+         AND (last_seen_at IS NULL OR last_seen_at < (
+           SELECT MAX(a.created_at) FROM audit_log a WHERE a.actor_id = users.id
+         ))`,
+    )
+    .run();
+  return Number(result.changes);
+}
+
 export function listUsers(db: DatabaseSync): User[] {
   return many<UserRow>(
     db,
