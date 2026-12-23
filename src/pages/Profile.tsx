@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar';
 import PayoutForm from '../components/PayoutForm';
 import { ApiError, api } from '../lib/api';
 import { rupiah } from '../lib/format';
+import { lastSeenLabel } from '../../shared/lastSeen';
 import { useFestive } from '../festive/season';
 
 export default function Profile() {
@@ -104,7 +105,12 @@ export default function Profile() {
           {boot.users.map((user) => (
             <li key={user.id} className="flex items-center gap-2.5 py-2">
               <Avatar name={user.name} size={26} tone={user.id === boot.me.id ? 'accent' : 'soft'} />
-              <span className="flex-1 text-[0.85rem]">{user.name}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[0.85rem]">{user.name}</span>
+                <span className="block text-[0.68rem] text-soft">
+                  {user.id === boot.me.id ? 'lagi online' : `last seen ${lastSeenLabel(user.lastSeenAt)}`}
+                </span>
+              </span>
               {user.id === boot.me.id && (
                 <span className="text-[0.7rem] text-soft">lo</span>
               )}

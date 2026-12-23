@@ -118,6 +118,8 @@ function migrate(db: DatabaseSync): void {
   for (const name of ['payout_bank', 'payout_number', 'payout_holder']) {
     if (!userColumns.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} TEXT`);
   }
+  // Kapan terakhir member buka app (diupdate tiap login / request yang terautentikasi).
+  if (!userColumns.has('last_seen_at')) db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
 }
 
 export function openDb(path: string): DatabaseSync {

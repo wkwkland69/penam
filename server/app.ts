@@ -30,6 +30,7 @@ import {
   getBillDetail,
   getBootstrap,
   getUser,
+  touchLastSeen,
   listBills,
   listUsers,
   markPaid,
@@ -211,6 +212,7 @@ export function createApp(options: AppOptions): { app: express.Express; db: Data
       res.status(401).json({ error: 'Sesi udah ga valid. Login ulang.' });
       return;
     }
+    touchLastSeen(db, user.id);
     (req as AuthedRequest).user = user;
     next();
   }
@@ -226,6 +228,7 @@ export function createApp(options: AppOptions): { app: express.Express; db: Data
       return;
     }
     const { user } = ensureUser(db, input.name);
+    user.lastSeenAt = touchLastSeen(db, user.id);
     const token = signSession({ uid: user.id }, options.sessionSecret);
     res.setHeader(
       'Set-Cookie',

@@ -12,7 +12,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "test": "node --import tsx --test server/split.test.ts server/auth.test.ts server/api.test.ts server/ai.test.ts server/scanCache.test.ts server/geocode.test.ts",
+    "test": "node --import tsx --test server/split.test.ts server/auth.test.ts server/api.test.ts server/ai.test.ts server/scanCache.test.ts server/geocode.test.ts server/lastSeen.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -76,6 +76,7 @@ interface UserRow {
   payout_bank: string | null;
   payout_number: string | null;
   payout_holder: string | null;
+  last_seen_at: string | null;
 }
 
 function mapUser(row: UserRow): User {
@@ -83,7 +84,13 @@ function mapUser(row: UserRow): User {
     row.payout_bank && row.payout_number
       ? { bank: row.payout_bank, number: row.payout_number, holder: row.payout_holder }
       : null;
-  return { id: row.id, name: row.name, createdAt: row.created_at, payout };
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    lastSeenAt: row.last_seen_at ?? null,
+    payout,
+  };
 }
 
 export function ensureUser(
@@ -107,7 +114,7 @@ export function ensureUser(
   db.prepare(
     'INSERT INTO users (id, name, name_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
   ).run(id, cleaned, key, now, now);
-  const user: User = { id, name: cleaned, createdAt: now, payout: null };
+  const user: User = { id, name: cleaned, createdAt: now, lastSeenAt: null, payout: null };
   if (actorId) {
     writeAudit(db, {
       actorId,
@@ -128,6 +135,19 @@ export function getUser(db: DatabaseSync, id: string): User | null {
     id,
   );
   return row ? mapUser(row) : null;
+}
+
+/** Jeda minimal antar tulis last_seen_at biar ga nulis DB di tiap request. */
+export const LAST_SEEN_THROTTLE_MS = 60 * 1000;
+
+/** Catat member lagi aktif. Cuma nulis kalau nilai lama udah lewat throttle. */
+export function touchLastSeen(db: DatabaseSync, userId: string, now = new Date()): string {
+  const iso = now.toISOString();
+  const cutoff = new Date(now.getTime() - LAST_SEEN_THROTTLE_MS).toISOString();
+  db.prepare(
+    'UPDATE users SET last_seen_at = ? WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < ?)',
+  ).run(iso, userId, cutoff);
+  return iso;
 }
 
 export function listUsers(db: DatabaseSync): User[] {

@@ -16,6 +16,8 @@ export interface PayoutAccount {
 
 export interface User extends UserRef {
   createdAt: string;
+  /** ISO waktu terakhir member keliatan aktif; null kalau belum pernah tercatat. */
+  lastSeenAt: string | null;
   payout: PayoutAccount | null;
 }
 
