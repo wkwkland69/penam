@@ -142,7 +142,7 @@ export default function Profile() {
           className="mt-2.5"
           compact
           items={[
-            { key: 'auto', label: 'Otomatis', icon: <SunMoon size={15} /> },
+            { key: 'auto', label: 'Auto', icon: <SunMoon size={15} /> },
             { key: 'light', label: 'Terang', icon: <Sun size={15} /> },
             { key: 'dark', label: 'Gelap', icon: <Moon size={15} /> },
           ]}
