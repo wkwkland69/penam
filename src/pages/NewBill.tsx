@@ -23,6 +23,7 @@ import { useApp } from '../App';
 import { celebrate } from '../festive/celebrate';
 import { useFestive } from '../festive/season';
 import PageHeader from '../components/PageHeader';
+import ReceiptCamera from '../components/ReceiptCamera';
 import Avatar from '../components/Avatar';
 import PortionPicker from '../components/PortionPicker';
 import DateField from '../components/DateField';
@@ -39,7 +40,7 @@ import {
   AdaptiveStepperValue,
 } from '@/components/motion/adaptive-stepper';
 import { BottomSheet } from '@/components/motion/bottom-sheet';
-import { Button, ButtonLink } from '@/components/motion/button';
+import { Button } from '@/components/motion/button';
 import { Checkbox } from '@/components/motion/checkbox';
 import { Input } from '@/components/motion/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/motion/select';
@@ -366,6 +367,32 @@ type Sheet =
   | { kind: 'location' };
 
 const STEP_TITLE: Record<Step, string> = { 1: 'Catat tagihan', 2: 'Peserta', 3: 'Item', 4: 'Cek' };
+
+/** Garis progres per langkah: yang udah dan yang lagi dibuka keisi. `tone` buat latar gelap kamera. */
+function StepProgress({ step, tone = 'page' }: { step: Step; tone?: 'page' | 'camera' }) {
+  return (
+    <div
+      role="progressbar"
+      aria-label={`Langkah ${step} dari 4`}
+      aria-valuemin={1}
+      aria-valuemax={4}
+      aria-valuenow={step}
+      className="mb-2 mt-3 flex gap-1.5"
+    >
+      {[1, 2, 3, 4].map((n) => (
+        <span
+          key={n}
+          className={cn(
+            'h-1 flex-1 rounded-full transition-colors duration-300 motion-reduce:transition-none',
+            n <= step
+              ? tone === 'camera' ? 'bg-white' : 'bg-foreground'
+              : tone === 'camera' ? 'bg-white/25' : 'bg-border-strong',
+          )}
+        />
+      ))}
+    </div>
+  );
+}
 const SHEET_LABELS = { close: 'Tutup' };
 const FIELD = { field: 'border-border-strong' };
 
@@ -444,6 +471,7 @@ export default function NewBill() {
   const [params] = useSearchParams();
   const manualMode = params.get('manual') === '1';
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const minutesRef = useRef<HTMLDivElement>(null);
@@ -720,7 +748,11 @@ export default function NewBill() {
   async function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
+    if (file) await takePhoto(file);
+  }
+
+  /** Foto struk masuk, dari galeri, kamera bawaan HP, atau jepretan kamera live. */
+  async function takePhoto(file: File) {
     setScanError('');
     setScanNote('');
     setLocationNote('');
@@ -1338,42 +1370,36 @@ export default function NewBill() {
       <PageHeader
         title={STEP_TITLE[view]}
         subtitle={view === 1 || (manualMode && view === 2) ? (manualMode ? 'Isi manual, tanpa foto struk' : 'Foto struk, JARVIS yang baca') : undefined}
-        below={
-          // Garis progres per langkah: yang udah dan yang lagi dibuka keisi.
-          <div
-            role="progressbar"
-            aria-label={`Langkah ${view} dari 4`}
-            aria-valuemin={1}
-            aria-valuemax={4}
-            aria-valuenow={view}
-            className="mb-2 mt-3 flex gap-1.5"
-          >
-            {[1, 2, 3, 4].map((step) => (
-              <span
-                key={step}
-                className={cn(
-                  'h-1 flex-1 rounded-full transition-colors duration-300 motion-reduce:transition-none',
-                  step <= view ? 'bg-foreground' : 'bg-border-strong',
-                )}
-              />
-            ))}
-          </div>
-        }
+        below={<StepProgress step={view} />}
         onBack={view === 1 || (manualMode && view === 2) ? undefined : () => goStep((view - 1) as Step)}
       />
 
       <form onSubmit={submit} className="flex flex-1 flex-col">
         {!manualMode && (
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => {
-              if (event.target.files?.length) resetSeen();
-              void handlePhoto(event);
-            }}
-          />
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                if (event.target.files?.length) resetSeen();
+                void handlePhoto(event);
+              }}
+            />
+            {/* Cadangan kalau kamera live ga dapet: buka kamera bawaan HP langsung. */}
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(event) => {
+                if (event.target.files?.length) resetSeen();
+                void handlePhoto(event);
+              }}
+            />
+          </>
         )}
 
         <div ref={formRef} className="flex flex-1 scroll-mt-3 flex-col gap-3 px-4 pb-4 pt-3">
@@ -1424,26 +1450,17 @@ export default function NewBill() {
                   )}
                 </>
               ) : (
-                <div className="flex flex-col items-center gap-2 pt-[12dvh] text-center">
-                  <Camera size={44} strokeWidth={1.5} className="text-muted-foreground" aria-hidden />
-                  <p className="max-w-[260px] text-[15px] leading-[22px] text-muted-foreground">
-                    JARVIS baca item, harga, pajak, sama durasi meja.
-                  </p>
-                  <Button size="lg" className="mt-3 w-full" onClick={() => fileRef.current?.click()}>
-                    <Camera size={18} aria-hidden /> Foto struk
-                  </Button>
-                  <ButtonLink
-                    href="/bills/new?manual=1"
-                    variant="ghost"
-                    onClick={(event) => {
-                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      event.preventDefault();
-                      navigate('/bills/new?manual=1');
-                    }}
-                  >
-                    Ga ada struk? Isi manual
-                  </ButtonLink>
-                </div>
+                <ReceiptCamera
+                  progress={<StepProgress step={1} tone="camera" />}
+                  onFile={(file) => {
+                    resetSeen();
+                    void takePhoto(file);
+                  }}
+                  onNativeCamera={() => cameraRef.current?.click()}
+                  onGallery={() => fileRef.current?.click()}
+                  onManual={() => navigate('/bills/new?manual=1')}
+                  onClose={() => navigate(-1)}
+                />
               )}
 
               {scanNote && !scanning && (
