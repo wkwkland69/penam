@@ -10,7 +10,7 @@ const GIFT_COLORS: [string, string][] = [
   ['#3b7fd1', '#ffd34d'],
   ['#ffcf5a', '#c8242f'],
 ];
-const INTERVAL = 3000;
+const INTERVAL = 17000;
 
 function giftSvg(index: number): string {
   const [color, ribbon] = GIFT_COLORS[index % GIFT_COLORS.length];
