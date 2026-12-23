@@ -290,15 +290,7 @@ export function computeSplit(input: ComputeSplitInput): SplitResult {
   if (totals.total < 0) {
     warnings.push('Diskon lebih besar dari total tagihan. Cek lagi nominalnya.');
   }
-  if (
-    input.tableMinutesFromBill &&
-    input.tableMinutesFromBill > 0 &&
-    minuteSum > input.tableMinutesFromBill
-  ) {
-    warnings.push(
-      `Total jam peserta (${minuteSum} menit) lebih dari durasi struk (${input.tableMinutesFromBill} menit). Porsi meja dinormalisasi biar totalnya pas.`,
-    );
-  }
+  // Jam peserta > durasi struk: porsi meja tetap dinormalisasi, tapi ga perlu warning.
 
   let payerAdjustment = 0;
   if (participants.length > 0) {

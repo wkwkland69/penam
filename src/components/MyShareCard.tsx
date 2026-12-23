@@ -96,10 +96,11 @@ export default function MyShareCard({
         <>
           {(!me.paidAt || finishing) && (
             <>
-              <p className="mt-3 text-[0.72rem] text-soft">
+              <p className="mt-3 truncate text-[0.72rem] text-soft">
                 Transfer ke <b className="text-ink">{bill.payer.name}</b>
+                {!payout && ' · belum ngisi nomor rekening'}
               </p>
-              <PayoutCard payerName={bill.payer.name} payout={payout} isMe={false} />
+              {payout && <PayoutCard payerName={bill.payer.name} payout={payout} isMe={false} />}
               <div className="mt-3">
                 <SlideToConfirm
                   label="Geser kalau udah transfer"

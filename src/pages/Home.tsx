@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Camera, ChevronRight, Music, PencilLine, Square } from 'lucide-react';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
+import MoneyBento from '../components/MoneyBento';
 import BillCard from '../components/BillCard';
 import { rupiah } from '../lib/format';
 import WinterScene from '../festive/WinterScene';
@@ -104,20 +105,7 @@ export default function Home() {
           </Link>
         </div>
 
-        <div className="sheet px-3.5">
-          <div className="row justify-between border-b border-line">
-            <span className="text-[0.8rem] text-soft">
-              Belum lo bayar{unpaidCount > 0 ? ` · ${unpaidCount} tagihan` : ''}
-            </span>
-            <span className="num text-[0.85rem] font-bold text-danger">
-              {rupiah(boot.unpaidTotal)}
-            </span>
-          </div>
-          <div className="row justify-between">
-            <span className="text-[0.8rem] text-soft">Ditagih ke lo</span>
-            <span className="num text-[0.85rem] font-bold text-ok">{rupiah(boot.owedToMe)}</span>
-          </div>
-        </div>
+        <MoneyBento unpaid={boot.unpaidTotal} owed={boot.owedToMe} unpaidCount={unpaidCount} />
       </div>
 
       <section className="mt-6">

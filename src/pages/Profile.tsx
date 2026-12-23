@@ -4,6 +4,7 @@ import { useApp } from '../App';
 import PageHeader from '../components/PageHeader';
 import Avatar from '../components/Avatar';
 import PayoutForm from '../components/PayoutForm';
+import MoneyBento from '../components/MoneyBento';
 import { ApiError, api } from '../lib/api';
 import { rupiah } from '../lib/format';
 import { lastSeenLabel } from '../../shared/lastSeen';
@@ -87,18 +88,7 @@ export default function Profile() {
         {error && <p className="mt-2 text-[0.72rem] text-danger">{error}</p>}
       </section>
 
-      <div className="sheet mx-4 mt-2 px-3.5">
-        <div className="row justify-between border-b border-line">
-          <span className="text-[0.8rem] text-soft">Belum lo bayar</span>
-          <span className="num text-[0.85rem] font-bold text-danger">
-            {rupiah(boot.unpaidTotal)}
-          </span>
-        </div>
-        <div className="row justify-between">
-          <span className="text-[0.8rem] text-soft">Ditagih ke lo</span>
-          <span className="num text-[0.85rem] font-bold text-ok">{rupiah(boot.owedToMe)}</span>
-        </div>
-      </div>
+      <MoneyBento className="mx-4 mt-2" unpaid={boot.unpaidTotal} owed={boot.owedToMe} />
 
       <PayoutForm />
 
