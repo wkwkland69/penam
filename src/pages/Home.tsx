@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Camera, ChevronRight, Music, PencilLine, Square } from 'lucide-react';
+import { Camera, Music, PencilLine, Square } from 'lucide-react';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import MoneyBento from '../components/MoneyBento';
@@ -59,7 +59,6 @@ export default function Home() {
     () => (filter === 'all' ? boot.bills : boot.bills.filter((bill) => bill.type === filter)),
     [boot.bills, filter],
   );
-  const openBilliard = boot.bills.find((bill) => bill.type === 'billiard' && bill.status === 'open');
   const unpaidCount = boot.bills.filter((bill) => bill.myStatus === 'unpaid').length;
 
   return (
@@ -78,22 +77,6 @@ export default function Home() {
       <div className="space-y-2 px-4">
         {festive.active && <WinterScene bills={boot.bills} />}
         {festive.active && <StickySanta />}
-        {openBilliard && (
-          <Link
-            to={`/bills/${openBilliard.id}`}
-            className="sheet flex items-center gap-2 px-3 py-2.5"
-          >
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ok" />
-            <span className="min-w-0 flex-1 truncate text-[0.78rem] font-semibold">
-              Meja jalan: {openBilliard.title}
-            </span>
-            <span className="num shrink-0 text-[0.72rem] text-soft">
-              {openBilliard.paidCount}/{openBilliard.participantCount} setor
-            </span>
-            <ChevronRight size={14} className="shrink-0 text-soft" />
-          </Link>
-        )}
-
         <div className="flex gap-2">
           <Link to="/bills/new" className="btn btn-primary flex-1 py-3">
             <Camera size={17} />
