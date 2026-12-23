@@ -1338,7 +1338,27 @@ export default function NewBill() {
       <PageHeader
         title={STEP_TITLE[view]}
         subtitle={view === 1 || (manualMode && view === 2) ? (manualMode ? 'Isi manual, tanpa foto struk' : 'Foto struk, JARVIS yang baca') : undefined}
-        right={<span className="num text-xs text-muted-foreground">{view}/4</span>}
+        below={
+          // Garis progres per langkah: yang udah dan yang lagi dibuka keisi.
+          <div
+            role="progressbar"
+            aria-label={`Langkah ${view} dari 4`}
+            aria-valuemin={1}
+            aria-valuemax={4}
+            aria-valuenow={view}
+            className="mb-2 mt-3 flex gap-1.5"
+          >
+            {[1, 2, 3, 4].map((step) => (
+              <span
+                key={step}
+                className={cn(
+                  'h-1 flex-1 rounded-full transition-colors duration-300 motion-reduce:transition-none',
+                  step <= view ? 'bg-foreground' : 'bg-border-strong',
+                )}
+              />
+            ))}
+          </div>
+        }
         onBack={view === 1 || (manualMode && view === 2) ? undefined : () => goStep((view - 1) as Step)}
       />
 

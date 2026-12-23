@@ -5,17 +5,20 @@ import { useNavigate } from 'react-router-dom';
 /**
  * Header halaman dorong: tombol balik bulat di kiri, judul dua baris di tengah,
  * slot opsional di kanan. `onBack` buat halaman yang "balik"-nya bukan riwayat browser.
+ * `below`: isi di bawah judul yang ikut nempel (mis. garis progres langkah).
  */
 export default function PageHeader({
   title,
   subtitle,
   right,
+  below,
   back = true,
   onBack,
 }: {
   title: string;
   subtitle?: string;
   right?: ReactNode;
+  below?: ReactNode;
   back?: boolean;
   onBack?: () => void;
 }) {
@@ -48,6 +51,7 @@ export default function PageHeader({
           </div>
           <div className="relative z-10 flex min-w-11 shrink-0 items-center justify-end gap-1.5">{right}</div>
         </div>
+        {below}
       </header>
       <div className="p6-garland" aria-hidden="true" />
     </>

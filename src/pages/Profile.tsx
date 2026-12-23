@@ -137,7 +137,7 @@ export default function Profile() {
         <dl className="mt-4 grid grid-cols-2 gap-2.5">
           {[
             ['Belum lo bayar', boot.unpaidTotal],
-            ['Ditagih ke lo', boot.owedToMe],
+            ['Belum balik ke lo', boot.owedToMe],
           ].map(([label, value]) => (
             <div key={label} className="min-w-0 rounded-2xl border border-border px-3.5 py-3">
               <dt className="text-[13px] leading-[18px] text-muted-foreground">{label}</dt>

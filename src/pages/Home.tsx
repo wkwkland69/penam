@@ -186,6 +186,10 @@ export default function Home() {
     [boot.bills, filter],
   );
   const openBilliard = boot.bills.find((bill) => bill.type === 'billiard' && bill.status === 'open');
+  // Tagihan yang lo talangin dan masih ada yang belum setor: asal angka "Belum balik ke lo".
+  const fronted = boot.bills.filter(
+    (bill) => bill.isPayer && bill.status !== 'settled' && bill.paidCount < bill.participantCount,
+  ).length;
   const unpaid = useMemo(() => boot.bills.filter((bill) => bill.myStatus === 'unpaid'), [boot.bills]);
   const playing = song === 'playing' || song === 'loading';
 
@@ -261,9 +265,19 @@ export default function Home() {
       <div className="mt-4 flex flex-col gap-4 px-4">
         <UnpaidStack unpaid={unpaid} total={boot.unpaidTotal} />
 
+        {/* Piutang: uang orang lain yang belum balik ke lo, dari tagihan yang lo talangin. */}
         <div className="relative z-10 flex min-h-14 items-center gap-3 rounded-2xl border border-border px-4 py-2.5">
-          <span className="flex-1 text-base leading-[22px]">Ditagih ke lo</span>
-          <span className="num text-base font-semibold leading-[22px]">{rupiah(boot.owedToMe)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base leading-[22px]">Belum balik ke lo</span>
+            {fronted > 0 && (
+              <span className="block text-xs leading-4 text-muted-foreground">
+                dari {fronted} tagihan yang lo talangin
+              </span>
+            )}
+          </span>
+          <span className={cn('num text-base font-semibold leading-[22px]', boot.owedToMe > 0 && 'text-success')}>
+            {rupiah(boot.owedToMe)}
+          </span>
         </div>
 
         {openBilliard && (
@@ -272,11 +286,11 @@ export default function Home() {
             className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-border px-4 py-2.5 transition-colors active:bg-card"
           >
             <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium leading-5">
-              Meja jalan: {openBilliard.title}
-            </span>
-            <span className="num shrink-0 text-xs text-muted-foreground">
-              {openBilliard.paidCount}/{openBilliard.participantCount} setor
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium leading-5">Billiard masih jalan</span>
+              <span className="block truncate text-xs leading-4 text-muted-foreground">
+                {openBilliard.title} · {openBilliard.paidCount}/{openBilliard.participantCount} udah setor
+              </span>
             </span>
             <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-muted-foreground" aria-hidden />
           </Link>
