@@ -29,16 +29,16 @@ export default function PageHeader({
             <button
               type="button"
               onClick={() => (onBack ? onBack() : navigate(-1))}
-              className="press relative z-10 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-card text-foreground"
+              className="press relative z-10 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-card text-foreground"
               aria-label="Balik"
             >
-              <ChevronLeft size={20} aria-hidden />
+              <ChevronLeft size={22} aria-hidden />
             </button>
           ) : (
-            <span className="h-10 w-10 shrink-0" aria-hidden />
+            <span className="h-11 w-11 shrink-0" aria-hidden />
           )}
           {/* Judul di tengah layar, bukan di tengah sisa ruang, jadi ga geser kalau slot kanan kosong. */}
-          <div className="pointer-events-none absolute inset-x-12 flex flex-col items-center text-center">
+          <div className="pointer-events-none absolute inset-x-14 flex flex-col items-center text-center">
             <h1 className="max-w-full truncate font-display text-[17px] font-semibold leading-[22px] tracking-[-0.01em]">
               {title}
             </h1>
@@ -46,7 +46,7 @@ export default function PageHeader({
               <p className="max-w-full truncate text-xs leading-4 text-muted-foreground">{subtitle}</p>
             )}
           </div>
-          <div className="relative z-10 flex min-w-10 shrink-0 items-center justify-end gap-1.5">{right}</div>
+          <div className="relative z-10 flex min-w-11 shrink-0 items-center justify-end gap-1.5">{right}</div>
         </div>
       </header>
       <div className="p6-garland" aria-hidden="true" />

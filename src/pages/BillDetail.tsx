@@ -619,8 +619,8 @@ export default function BillDetail() {
         right={
           <DropdownMenu>
             <DropdownMenuTrigger>
-              <Button variant="secondary" size="icon" className="h-10 w-10 border-border-strong" aria-label="Menu tagihan">
-                <MoreHorizontal size={20} aria-hidden />
+              <Button variant="secondary" size="icon" className="h-11 w-11 border-border-strong" aria-label="Menu tagihan">
+                <MoreHorizontal size={22} aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-48">
