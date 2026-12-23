@@ -187,6 +187,11 @@
   html {
     -webkit-text-size-adjust: 100%;
   }
+  /* Rasa app: halaman ga mantul pas ditarik lewat ujung, dan ga pull-to-refresh. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
   body {
     margin: 0;
     background-color: var(--color-paper);

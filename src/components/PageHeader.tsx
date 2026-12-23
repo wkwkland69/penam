@@ -22,7 +22,8 @@ export default function PageHeader({
   const navigate = useNavigate();
   return (
     <>
-      <header className="safe-top px-4">
+      {/* Nempel di atas kayak header app, isi halaman lewat di bawahnya. */}
+      <header className="safe-top sticky top-0 z-20 flow-root bg-background px-4">
         <div className="relative mt-3 flex h-11 items-center justify-between gap-2">
           {back ? (
             <button
