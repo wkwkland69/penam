@@ -137,7 +137,7 @@ function PageStack() {
     }
   }, [location.key, location.pathname]);
   return (
-    <AnimatePresence initial={false} mode="popLayout" custom={dir}>
+    <AnimatePresence mode="popLayout" custom={dir}>
       <motion.div
         key={location.pathname}
         data-page={location.pathname}

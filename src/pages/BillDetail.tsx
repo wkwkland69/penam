@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { EASE_OUT } from '@/lib/ease';
 import {
   ChevronRight,
   Clock,
@@ -414,6 +415,21 @@ const PAY_TURN = {
 /** Urutan tab di detail tagihan, buat lebar kolom tab yang aktif. */
 const DETAIL_TABS = ['summary', 'people', 'items', 'log'];
 
+/** Nama tab yang aktif: muncul dari blur sambil geser dikit, nyusul kolomnya yang melebar. */
+function TabLabel({ children }: { children: ReactNode }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.span
+      className="truncate text-[13px]"
+      initial={reduce ? false : { opacity: 0, x: -6, filter: 'blur(4px)' }}
+      animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+      transition={{ duration: 0.35, delay: 0.06, ease: EASE_OUT }}
+    >
+      {children}
+    </motion.span>
+  );
+}
+
 /** Halaman ikut condong ke geseran selama ditarik (`pullPage`), sebelum gelombangnya lewat. */
 function PullsPage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -742,7 +758,7 @@ export default function BillDetail() {
                 icon={<Icon size={22} strokeWidth={1.8} aria-hidden />}
                 className="h-[46px] w-full gap-1.5 px-2"
               >
-                {tab === value && <span className="truncate text-[13px]">{label}</span>}
+                {tab === value && <TabLabel>{label}</TabLabel>}
               </TabsTrigger>
             ))}
           </TabsList>
