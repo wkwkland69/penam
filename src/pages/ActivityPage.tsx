@@ -55,7 +55,7 @@ export default function ActivityPage() {
   return (
     <div className="pb-28">
       {/* Kepala halaman sama polanya kayak Beranda: judul gede kiri, pil nama kanan. */}
-      <header className="safe-top sticky top-0 z-20 flow-root bg-background px-4">
+      <header className="safe-top relative z-10 px-4">
         <div className="mt-3 flex min-h-14 items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-[32px] font-semibold leading-9 tracking-[-0.02em]">Log</h1>

@@ -209,7 +209,7 @@ export default function Home() {
 
   const header = (
     <>
-      <header className="safe-top sticky top-0 z-20 flow-root bg-background px-4">
+      <header className="safe-top relative z-10 px-4">
         <div className="mt-3 flex h-11 items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold leading-[26px] tracking-[-0.02em]">P6</h1>
